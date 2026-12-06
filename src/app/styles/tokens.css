@@ -1,0 +1,33 @@
+:root {
+  /* Core brand & action palette */
+  --color-primary: #f58220;
+  --color-primary-hover: #e76f0d;
+  --color-primary-light: #fff0de;
+  --color-primary-text: #b45309;
+  --color-primary-foreground: #242424;
+  --color-secondary: #f5be55;
+
+  /* Surfaces & borders */
+  --color-background: #f8f5ef;
+  --color-surface: #ffffff;
+  --color-surface-muted: #fcfaf7;
+  --color-border: #eae5dc;
+
+  /* Typography */
+  --color-text-primary: #242424;
+  --color-text-secondary: #77736d;
+
+  /* Semantic statuses */
+  --color-success: #16a34a;
+  --color-success-light: #ecfdf3;
+  --color-danger: #dc2626;
+  --color-danger-light: #fef2f2;
+  --color-warning: #d97706;
+  --color-warning-light: #fffbeb;
+
+  /* Radius & elevation */
+  --radius-control: 0.625rem; /* 10px (8–12px range) */
+  --radius-card: 1rem; /* 16px (12–16px range) */
+  --shadow-card: 0 1px 2px rgba(36, 36, 36, 0.04), 0 8px 24px rgba(36, 36, 36, 0.05);
+  --shadow-popover: 0 10px 30px rgba(36, 36, 36, 0.1);
+}

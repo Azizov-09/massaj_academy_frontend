@@ -1,0 +1,810 @@
+{
+  "_meta": {
+    "title": "MASSAJ ACADEMY — FRONTEND MASTER IMPLEMENTATION",
+    "version": "3.0 (asl matn saqlangan, faqat kerakli joylar tuzatilgan)",
+    "legend": {
+      "asl_matn": "01–27 bo‘limlardagi matn asl promptdan o‘zgartirilmagan",
+      "added": "«added» kalitidagi qatorlar yangi qo‘shilgan",
+      "fixed": "«fixed» kalitidagi qatorlar asl matndagi xatoni tuzatadi"
+    }
+  },
+
+  "_changes_log": [
+    "00 bo‘lim qo‘shildi: ish qoidalari, to‘xtash shartlari, mock siyosati, faza doirasi.",
+    "02: Tailwind v4 va versiyalarni qotirish, MSW (faqat testlar), API client tanlovi ADR ga yozilishi qo‘shildi.",
+    "04: oq fonda kichik matn uchun to‘q sabzirang token (#B45309) qo‘shildi.",
+    "06: unauthorized lesson uchun 403/404 xatti-harakati aniqlashtirildi.",
+    "09: backend bermagan blokni ko‘rsatmaslik qoidasi qo‘shildi.",
+    "12: katta faylni bo‘laklab yuborish va resume qo‘shildi.",
+    "15: ARIA tree va versiya/ETag orqali conflict qo‘shildi.",
+    "21: «backend bilan contractni moslashtir» tuzatildi: backendga tegilmaydi, mismatch hujjatlashtiriladi; noaniq contractlar ro‘yxati qo‘shildi.",
+    "24: E2E 10 ning kutilgan natijasi aniqlandi; backend bo‘lmasa E2E «bajarilmadi» deb belgilanadi.",
+    "25: «tasdiq so‘rama» tuzatildi: har safar faqat belgilangan fazalar bajariladi; har faza tekshiruvi qo‘shildi.",
+    "26: Definition of Done faza bo‘yicha qo‘llanishi aniqlandi.",
+    "27: har fazadan keyin qisqa hisobot qo‘shildi."
+  ],
+
+  "00_execution_rules": {
+    "added": [
+      "Faqat so‘ralgan faza(lar) bajariladi. Tugagach to‘xta va hisobot ber. Keyingi fazaga o‘tma.",
+      "Faqat D:/MASSAJ-ACADEMY/frontend ichida ishla. backend/ papkasiga tegma.",
+      "Kirish fayllari: D:/MASSAJ-ACADEMY/docs/openapi.json (majburiy API fazalari uchun), docs/reference.png (faqat rang uchun).",
+      "Muhit: Windows, Node 20+, pnpm (yo‘q bo‘lsa npm). Git: har faza oxirida alohida commit.",
+      "To‘xta va menga ayt faqat shu hollarda: openapi.json yo‘q bo‘lsa (u holda API qismini o‘tkazib yubor); backend auth, upload yoki playback contracti tushunarsiz va taxmin qilib bo‘lmasa; dependency konflikti hal bo‘lmasa.",
+      "Boshqa hollarda to‘xtama: noaniqliklarni docs/API_QUESTIONS.md ga, mos kelmasliklarni docs/API_MISMATCHES.md ga yoz va davom et.",
+      "Production kodda fake data bo‘lmasin. Mock (MSW) faqat unit va integration testlarda, tests/ papkasida.",
+      "Mock natijasi hech qachon real integratsiya natijasi sifatida ko‘rsatilmaydi.",
+      "Bajarilmagan tekshiruvni PASS deb yozma. Hisobotga faqat haqiqatda ishga tushirilgan buyruqlar natijasini yoz.",
+      "Har faza oxirida: typecheck, lint, tegishli testlar, build ishga tushiriladi va natija hisobotga yoziladi."
+    ]
+  },
+
+  "01_project_context": {
+    "workspace": [
+      "D:/MASSAJ-ACADEMY/",
+      "Frontend: D:/MASSAJ-ACADEMY/frontend",
+      "Backend: D:/MASSAJ-ACADEMY/backend"
+    ],
+    "notes": [
+      "Bu mavjud MASSAJ CRM loyihasidan mustaqil loyiha.",
+      "Reference screenshot faqat rang palitrasi uchun berilgan.",
+      "Eski CRM layout, menu, biznes funksiyalari va componentlarini ko‘r-ko‘rona ko‘chirma."
+    ]
+  },
+
+  "02_technology_stack": {
+    "items": [
+      "React",
+      "TypeScript strict mode",
+      "Vite",
+      "Tailwind CSS",
+      "shadcn/ui",
+      "Radix UI primitives",
+      "React Router",
+      "TanStack Query",
+      "React Hook Form",
+      "Zod",
+      "Lucide Icons",
+      "HLS.js",
+      "OpenAPI-generated TypeScript API client",
+      "Vitest",
+      "React Testing Library",
+      "Playwright",
+      "ESLint",
+      "Prettier"
+    ],
+    "rules": [
+      "Barqaror va bir-biriga mos dependency versiyalarini tanla.",
+      "Keraksiz global state kutubxonalarini qo‘shma.",
+      "Server state TanStack Query orqali boshqarilsin."
+    ],
+    "added": [
+      "Tailwind CSS v4 ishlat (shadcn/ui rasmiy qo‘llanmasiga mos). Versiyalar package.json va lockfile da qotirilsin.",
+      "API client generatori: openapi-typescript yoki orval. Tanlov sababi docs/ADR.md ga yozilsin.",
+      "MSW faqat testlar uchun ruxsat etiladi."
+    ]
+  },
+
+  "03_frontend_architecture": {
+    "style": "Feature-based modular architecture ishlat.",
+    "tree": {
+      "frontend/": {
+        "src/": {
+          "app/": ["providers", "router", "layouts", "styles"],
+          "pages/": ["auth", "admin", "learning", "errors"],
+          "features/": [
+            "authentication",
+            "user-management",
+            "category-management",
+            "lesson-management",
+            "permission-management",
+            "video-upload",
+            "video-playback",
+            "learning-progress",
+            "settings"
+          ],
+          "entities/": ["user", "category", "lesson", "media", "permission"],
+          "shared/": ["api/generated", "ui", "hooks", "lib", "config", "types", "constants", "assets"]
+        },
+        "tests/": [],
+        "e2e/": [],
+        "public/": [],
+        "docs/": []
+      }
+    },
+    "rules": [
+      "Business logic UI componentlardan ajratilsin.",
+      "Reusable componentlar yarat.",
+      "Giant componentlar, prop drilling va duplicated API logic bo‘lmasin.",
+      "Shared layer feature layerga bog‘lanmasin.",
+      "Strict typing ishlat. Asossiz any ishlatma."
+    ]
+  },
+
+  "04_premium_design_system": {
+    "intro": "Reference screenshot asosida iliq sabzirang, sariq va krem ranglardan iborat professional design system yarat.",
+    "primary_palette": {
+      "Primary": "#F58220",
+      "Primary Hover": "#E76F0D",
+      "Primary Light": "#FFF0DE",
+      "Secondary": "#F5BE55",
+      "Background": "#F8F5EF",
+      "Surface": "#FFFFFF",
+      "Surface Muted": "#FCFAF7",
+      "Border": "#EAE5DC",
+      "Text Primary": "#242424",
+      "Text Secondary": "#77736D",
+      "Success": "#16A34A",
+      "Danger": "#DC2626",
+      "Warning": "#D97706"
+    },
+    "tokens": "Ranglar design token orqali boshqarilsin.",
+    "design_direction": [
+      "Modern premium SaaS.",
+      "Clean medical education platform.",
+      "Warm minimalism.",
+      "Professional typography.",
+      "Oq kartochkalar.",
+      "Iliq krem fon.",
+      "Sabzirang primary actions.",
+      "Yengil shadow.",
+      "No excessive gradients.",
+      "No excessive animations.",
+      "Consistent visual hierarchy.",
+      "High readability.",
+      "Professional whitespace."
+    ],
+    "typography": "Typography uchun Inter yoki shunga mos professional shrift ishlat.",
+    "radius": {
+      "normal": "8–12px",
+      "cards": "12–16px"
+    },
+    "accessibility": [
+      "Accessible color contrast ta’minla.",
+      "Orange rangni oq fondagi kichik matnlarda kontrast talabiga moslashtir.",
+      "Barcha UI matnlari o‘zbek tilida, lotin yozuvida bo‘lsin."
+    ],
+    "added": [
+      "Oq fonda kichik matn uchun alohida token: primary-text = #B45309 (WCAG AA). #F58220 faqat tugma foni, katta matn va dekor uchun.",
+      "Barcha rang juftliklari kontrast bo‘yicha tekshirilsin."
+    ]
+  },
+
+  "05_responsive_design": {
+    "screens": [
+      "360px mobile.",
+      "390px mobile.",
+      "768px tablet.",
+      "1024px laptop.",
+      "1440px desktop.",
+      "1920px desktop."
+    ],
+    "rules": [
+      "Desktop sidebar collapsible bo‘lsin.",
+      "Mobile sidebar drawer orqali ochilsin.",
+      "Table mobile ekranda card list ko‘rinishiga moslashsin.",
+      "Horizontal overflow va kesilib qolgan tugmalar bo‘lmasin.",
+      "Video player mobile va fullscreen rejimida ishlasin."
+    ]
+  },
+
+  "06_application_routing": {
+    "public": ["/login"],
+    "admin": [
+      "/admin/dashboard",
+      "/admin/categories",
+      "/admin/categories/:categoryId",
+      "/admin/users",
+      "/admin/users/:userId",
+      "/admin/users/:userId/access",
+      "/admin/settings"
+    ],
+    "user": ["/learning", "/learning/categories/:categoryId", "/learning/lessons/:lessonId", "/profile"],
+    "system": ["/403", "/404"],
+    "rules": [
+      "Role-based route guards ishlat.",
+      "ADMIN user kabinetiga noto‘g‘ri redirect qilinmasin.",
+      "USER admin sahifalariga kira olmasin.",
+      "Protected deep linklar page reload paytida ham to‘g‘ri ishlasin.",
+      "Authentication bootstrap tugamasdan login sahifasiga noto‘g‘ri redirect qilma."
+    ],
+    "added": [
+      "Auth bootstrap davomida skeleton/splash ko‘rsatilsin.",
+      "USER ruxsatsiz lesson URL ochsa, lesson mavjudligi yoki nomi oshkor qilinmasin (backend javobiga qarab bir xil 403 yoki 404 sahifasi).",
+      "Route-based lazy loading ishlatilsin."
+    ]
+  },
+
+  "07_login_page": {
+    "intro": "Premium login sahifasi yarat.",
+    "desktop": ["Chap tomonda platforma branding va minimal dekorativ element.", "O‘ng tomonda professional login card."],
+    "mobile": ["Markazlashtirilgan login card."],
+    "elements": [
+      "MASSAJ ACADEMY logotipi.",
+      "«Xush kelibsiz» sarlavhasi.",
+      "Telefon raqami input.",
+      "Parol input.",
+      "Parolni ko‘rsatish/yashirish.",
+      "«Kirish» tugmasi.",
+      "Loading state.",
+      "Validation errors.",
+      "Authentication errors."
+    ],
+    "phone": [
+      "Telefon maskasi +998 XX XXX XX XX formatida bo‘lsin.",
+      "Paste va turli telefon formatlari normalize qilinsin."
+    ],
+    "rules": [
+      "Public registration bo‘lmasin.",
+      "Forgot password funksiyasi bo‘lmasin. Parolni unutgan user adminga murojaat qilishi haqida xabar ko‘rsatilishi mumkin."
+    ],
+    "on_success": { "ADMIN": "/admin/dashboard", "USER": "/learning" }
+  },
+
+  "08_admin_application_shell": {
+    "sidebar": {
+      "branding": "MASSAJ ACADEMY branding.",
+      "menu": ["Bosh sahifa", "Darsliklar", "Foydalanuvchilar", "Sozlamalar"],
+      "footer": ["Admin avatari.", "Admin ismi.", "Administrator label.", "Chiqish tugmasi."]
+    },
+    "header": ["Breadcrumb.", "Joriy sahifa nomi.", "Admin profile dropdown."],
+    "rules": [
+      "Active menu uchun yumshoq sabzirang background va professional active indicator ishlat.",
+      "Sidebar ichiga ortiqcha menu qo‘shma."
+    ]
+  },
+
+  "09_admin_dashboard": {
+    "intro": "Premium dashboard yarat.",
+    "stat_cards": ["Jami foydalanuvchilar.", "Faol foydalanuvchilar.", "Jami bo‘limlar.", "Jami videodarslar."],
+    "blocks": ["Video processing holatlari.", "Oxirgi qo‘shilgan foydalanuvchilar.", "Oxirgi yuklangan videolar.", "Storage usage.", "So‘nggi faoliyatlar."],
+    "quick_actions": ["Yangi bo‘lim.", "Yangi foydalanuvchi.", "Darsliklarni boshqarish."],
+    "rules": [
+      "Barcha statistika backenddan olinishi shart.",
+      "Fake chart yoki ishlamaydigan tugma qo‘shma."
+    ],
+    "added": [
+      "Backend ma’lumot bermaydigan blok ko‘rsatilmasin va API_MISMATCHES.md ga yozilsin."
+    ]
+  },
+
+  "10_category_management_page": {
+    "title": "Darsliklar",
+    "subtitle": "Massaj bo‘yicha videodarsliklar va bo‘limlarni boshqaring",
+    "header_action": "+ Yangi bo‘lim",
+    "search": "Search input.",
+    "views": "Grid va zarurat bo‘lsa list view.",
+    "category_card": [
+      "Cover image yoki professional fallback icon.",
+      "Bo‘lim nomi.",
+      "Qisqa izoh.",
+      "Videolar soni.",
+      "Published/Draft status.",
+      "Bo‘limga kirish tugmasi.",
+      "Context menu."
+    ],
+    "context_menu": ["Tahrirlash.", "Publish / unpublish.", "O‘chirish."],
+    "create_form": {
+      "fields": [
+        "Bo‘lim nomi — majburiy.",
+        "Izoh — ixtiyoriy.",
+        "Cover image — ixtiyoriy.",
+        "Saqlash.",
+        "Bekor qilish."
+      ],
+      "rules": [
+        "Category yaratish real API orqali bajarilsin.",
+        "Success va error toast ishlasin.",
+        "Unsaved changes mavjud bo‘lsa, formadan chiqishda confirmation ko‘rsat."
+      ]
+    }
+  },
+
+  "11_category_detail_page": {
+    "breadcrumb_example": "Bosh sahifa / Darsliklar / Oyoq massaji",
+    "header": [
+      "Orqaga qaytish.",
+      "Bo‘lim nomi.",
+      "Bo‘lim izohi.",
+      "Videolar soni.",
+      "Bo‘limni tahrirlash.",
+      "«+ Video qo‘shish»."
+    ],
+    "list": "Video list yoki responsive card grid yarat.",
+    "lesson_card": [
+      "Video thumbnail.",
+      "Video nomi.",
+      "Qisqa izoh.",
+      "Duration.",
+      "Publication status.",
+      "Processing status.",
+      "Sort order.",
+      "Preview tugmasi.",
+      "Tahrirlash.",
+      "O‘chirish."
+    ],
+    "rules": [
+      "Drag-and-drop reorder ishlatilsa, keyboard-accessible alternativasi ham bo‘lsin.",
+      "Reorder backendga saqlansin.",
+      "Videolar soniga frontend tomonidan sun’iy limit qo‘yma."
+    ]
+  },
+
+  "12_video_upload_experience": {
+    "surface": "Video upload alohida professional dialog yoki dedicated form orqali bajarilsin.",
+    "form_fields": ["Video nomi.", "Video izohi.", "Video fayli.", "Tegishli bo‘lim.", "Publication state."],
+    "upload_interface": [
+      "Drag-and-drop zone.",
+      "Fayl tanlash tugmasi.",
+      "File name.",
+      "File size.",
+      "Upload percentage.",
+      "Uploaded bytes.",
+      "Upload speed.",
+      "Taxminiy qolgan vaqt — hisoblash mumkin bo‘lganda.",
+      "Bekor qilish.",
+      "Qayta urinish."
+    ],
+    "rules": [
+      "Multipart upload backend contract asosida ishlasin.",
+      "Katta videolarni browser memory ichiga to‘liq yuklab olma."
+    ],
+    "statuses": ["Yuklanmoqda.", "Yuklandi.", "Qayta ishlanmoqda.", "Tayyor.", "Xatolik yuz berdi."],
+    "status_rules": [
+      "Backend processing status alohida ko‘rsatilsin.",
+      "Upload progress 100% bo‘lishi video READY degani emas.",
+      "Video tayyor bo‘lmaguncha publish tugmasi disabled bo‘lsin.",
+      "Video almashtirish mavjud videoni tahrirlash orqali ishlasin.",
+      "Almashtirilayotgan video processing vaqtida eski video mavjud qolishini UI to‘g‘ri aks ettirsin."
+    ],
+    "added": [
+      "Fayl Blob.slice yoki stream orqali bo‘laklab yuborilsin.",
+      "Backend contract ruxsat bersa, uzilgan upload resume qilinsin; aks holda qayta urinish tugmasi."
+    ]
+  },
+
+  "13_user_management_page": {
+    "title": "Foydalanuvchilar",
+    "header_action": "+ Foydalanuvchi qo‘shish",
+    "search": {
+      "fields": ["Ism.", "Familiya.", "Telefon raqami."]
+    },
+    "filters": ["Barchasi.", "Faol.", "Bloklangan.", "Barcha darsliklarga ruxsat.", "Tanlangan darsliklarga ruxsat."],
+    "desktop_table": [
+      "Avatar.",
+      "Ism va familiya.",
+      "Telefon raqami.",
+      "Status.",
+      "Darsliklarga ruxsat.",
+      "Qo‘shilgan sana.",
+      "Amallar."
+    ],
+    "primary_row_action": "Darslik qo‘shish",
+    "secondary_actions": [
+      "Profilni ko‘rish.",
+      "Tahrirlash.",
+      "Parolni yangilash.",
+      "Bloklash.",
+      "Blokdan chiqarish.",
+      "O‘chirish."
+    ],
+    "rules": ["Server-side pagination ishlat.", "Search debounce ishlat."]
+  },
+
+  "14_create_user_form": {
+    "fields": ["Ism.", "Familiya.", "Telefon raqami.", "Parol.", "Parolni tasdiqlash."],
+    "password_input": [
+      "Ko‘rsatish/yashirish.",
+      "«Parol yaratish» tugmasi.",
+      "Client-side va server-side validation."
+    ],
+    "rules": [
+      "Parol backend policyga mos bo‘lsin.",
+      "Admin kerak bo‘lsa yangi login ma’lumotlarini bir martalik success dialogdan copy qila olsin.",
+      "Parolni browser storage, URL, analytics yoki loglarga yozma.",
+      "Mavjud userning eski parolini ko‘rsatish funksiyasi bo‘lmasin.",
+      "Faqat yangi parol o‘rnatish mumkin."
+    ],
+    "on_success": ["Success message.", "«Darslik biriktirish» action."]
+  },
+
+  "15_granular_permission_management": {
+    "importance": "Bu frontendning eng muhim sahifasi.",
+    "route": "/admin/users/:userId/access",
+    "header": ["User avatari.", "Ism va familiya.", "Telefon raqami.", "User status."],
+    "title": "Darsliklarga ruxsat berish",
+    "tree_intro": "Professional hierarchical permission tree yarat.",
+    "tree": [
+      "[ ] Hammasini tanlash",
+      "  [ ] Oyoq massaji",
+      "      [ ] Oyoq panjasi massaji",
+      "      [ ] Tovon massaji",
+      "      [ ] Boldir massaji",
+      "  [ ] Qo‘l massaji",
+      "      [ ] Kaft massaji",
+      "      [ ] Barmoqlar massaji",
+      "      [ ] Bilak massaji",
+      "  [ ] Bel massaji",
+      "      [ ] Bel massaji asoslari",
+      "      [ ] Bel massaji texnikasi"
+    ],
+    "checkbox_behavior": {
+      "global_checkbox": [
+        "Hammasini tanlash bosilganda ALL mode ishlasin.",
+        "Hozirgi va kelajakdagi barcha published videolarga ruxsat berilishi tushuntirilsin."
+      ],
+      "category_checkbox": [
+        "Butun category tanlanganda CATEGORY grant ishlasin.",
+        "Shu category ichidagi mavjud va kelajakdagi published videolar ochiladi."
+      ],
+      "lesson_checkbox": ["Faqat tanlangan lesson uchun individual permission berilsin."],
+      "indeterminate_state": [
+        "Category ichidagi faqat ayrim videolar tanlanganda checkbox indeterminate holatda bo‘lsin.",
+        "Barcha mavjud videolar qo‘lda tanlangan bo‘lsa ham, avtomatik category grant yaratma. Chunki individual grant va kelajakdagi videolarga ham ruxsat beradigan category grant bir xil emas.",
+        "Category grant mavjud bo‘lib, admin individual lessonni olib tashlasa, category grant individual lesson grantlarga aylantirilsin.",
+        "ALL mode ichida alohida videolarni olib tashlash uchun avval SELECTED mode’ga aniq o‘tish talab qilinsin."
+      ]
+    },
+    "extra_features": [
+      "Darsliklarni qidirish.",
+      "Category collapse/expand.",
+      "Expand all.",
+      "Collapse all.",
+      "Tanlangan videolar soni.",
+      "Tanlangan bo‘limlar soni.",
+      "Clear selection.",
+      "Permission inheritance indicator.",
+      "Draft va processing status indicator."
+    ],
+    "bottom_sticky_action_bar": ["«O‘zgarishlarni saqlash».", "«Bekor qilish»."],
+    "data_integrity": [
+      "Backend permission response yagona source of truth bo‘lsin.",
+      "Page reload qilinganda saqlangan selection to‘g‘ri tiklansin.",
+      "Permission update race condition va conflict holatlari boshqarilsin.",
+      "Save muvaffaqiyatsiz bo‘lsa, foydalanuvchi selectionlari yo‘qolib ketmasin."
+    ],
+    "added": [
+      "Conflict aniqlash uchun backend versiya/ETag qaytarsa, save paytida yuboriladi; konflikt bo‘lsa foydalanuvchiga tanlov ko‘rsatiladi (yangilash yoki o‘z o‘zgarishini saqlab qolish).",
+      "Daraxt ARIA tree pattern bo‘yicha (role=tree, aria-checked=mixed) va to‘liq klaviatura bilan boshqariladi.",
+      "Daraxt hisoblash logikasi UI dan alohida sof funksiyalar sifatida yozilsin va unit testlansin.",
+      "Katta daraxt uchun memoization, kerak bo‘lsa virtualization."
+    ]
+  },
+
+  "16_user_learning_portal": {
+    "layout": ["USER uchun alohida, sodda va premium layout yarat.", "Admin interfeysini USER uchun ishlatma."],
+    "header": ["MASSAJ ACADEMY branding.", "Foydalanuvchi ismi.", "Profil.", "Chiqish."],
+    "home": {
+      "title": "Assalomu alaykum, [Ism]!",
+      "subtitle": "Siz uchun biriktirilgan videodarsliklar"
+    },
+    "category_cards": [
+      "Cover.",
+      "Bo‘lim nomi.",
+      "Qisqa izoh.",
+      "Ruxsat berilgan videolar soni.",
+      "O‘rganish progressi.",
+      "«Darsliklarni ko‘rish»."
+    ],
+    "rules": [
+      "Faqat backend accessible category ro‘yxatida qaytargan bo‘limlarni ko‘rsat.",
+      "Ruxsat berilmagan category va lesson nomlarini ham frontendda oshkor qilma."
+    ],
+    "empty_state": "Sizga hali videodarsliklar biriktirilmagan. Administratorga murojaat qiling"
+  },
+
+  "17_user_category_detail": {
+    "header": ["Orqaga qaytish.", "Bo‘lim nomi.", "Izoh.", "Accessible lessons count."],
+    "lesson_card": [
+      "Thumbnail.",
+      "Video nomi.",
+      "Izoh.",
+      "Video davomiyligi.",
+      "Progress.",
+      "Play icon.",
+      "«Ko‘rishni boshlash» yoki «Davom ettirish»."
+    ],
+    "rules": ["Faqat accessible lessonlar ko‘rsatilsin.", "Admin CRUD tugmalari mavjud bo‘lmasin."]
+  },
+
+  "18_video_player_page": {
+    "intro": "Premium video learning experience yarat.",
+    "desktop_layout": [
+      "Asosiy katta video player.",
+      "Yon tomonda shu bo‘limdagi accessible videolar ro‘yxati.",
+      "Player ostida video nomi va izohi."
+    ],
+    "mobile_layout": [
+      "Responsive video player.",
+      "Video nomi.",
+      "Izoh.",
+      "Pastda boshqa videodarslar."
+    ],
+    "player_capabilities": [
+      "Play/pause.",
+      "Seek.",
+      "Volume.",
+      "Fullscreen.",
+      "Playback speed.",
+      "HLS quality selection — mavjud variantlar bo‘lsa.",
+      "Loading indicator.",
+      "Resume playback.",
+      "Playback error handling.",
+      "Previous lesson.",
+      "Next lesson.",
+      "Keyboard controls."
+    ],
+    "rules": [
+      "Native HLS support mavjud bo‘lsa undan foydalan.",
+      "Boshqa browserlarda HLS.js ishlat.",
+      "Protected playback session backend orqali olinsin.",
+      "Signed playback authorization muddati tugaganda backenddan qayta olinishi kerak.",
+      "Permission revoke qilingan bo‘lsa playback to‘xtatilsin va tushunarli xabar ko‘rsatilsin.",
+      "Permanent public video URL ishlatma.",
+      "Video download tugmasi bo‘lmasin.",
+      "Screen recording yoki browser capture mutlaq bloklanadi deb va’da berma.",
+      "Video progress backendga throttled/debounced update orqali yuborilsin.",
+      "Har bir timeupdate event uchun alohida API request yuborma."
+    ]
+  },
+
+  "19_user_profile": {
+    "mode": "Read-only profil sahifasi.",
+    "fields": ["Ism.", "Familiya.", "Telefon raqami.", "Account status."],
+    "rules": [
+      "Profilni tahrirlash tugmasi bo‘lmasin.",
+      "Password change tugmasi bo‘lmasin.",
+      "USER o‘z account ma’lumotlarini o‘zgartira olmaydi."
+    ]
+  },
+
+  "20_admin_settings": {
+    "title": "Sozlamalar",
+    "sections": {
+      "administrator_profili": ["Ism.", "Telefon raqami.", "Role."],
+      "parolni_ozgartirish": {
+        "fields": ["Joriy parol.", "Yangi parol.", "Yangi parolni tasdiqlash.", "Saqlash."],
+        "rules": [
+          "Backend tomonidan password update tasdiqlangandan keyin success holati ko‘rsatilsin.",
+          "Session bekor qilingan bo‘lsa, qayta login sahifasiga yubor."
+        ]
+      },
+      "platforma_sozlamalari": ["Platforma nomi."]
+    },
+    "rules": [
+      "Faqat backend qo‘llab-quvvatlaydigan settings maydonlarini ko‘rsat.",
+      "Ishlamaydigan SMS, notification yoki fake toggle qo‘shma."
+    ]
+  },
+
+  "21_api_integration": {
+    "rules": [
+      "Backend OpenAPI JSON frontendga import qilinsin.",
+      "Generated TypeScript API client ishlat.",
+      "API endpointlarni component ichida hardcode qilma."
+    ],
+    "central_api_configuration": [
+      "Base URL.",
+      "Request handling.",
+      "Authorization.",
+      "Refresh flow.",
+      "Error normalization.",
+      "Request cancellation.",
+      "Request timeout.",
+      "CSRF handling."
+    ],
+    "tokens_and_session": [
+      "Access token faqat memory ichida saqlansin.",
+      "Refresh token HttpOnly cookie orqali ishlasin.",
+      "Token localStorage yoki sessionStorage ichida saqlanmasin.",
+      "Parallel 401 requestlar bir nechta refresh request yubormasligi uchun single-flight refresh strategy ishlat.",
+      "Refresh muvaffaqiyatsiz bo‘lsa logout.",
+      "403 va 404 errorlar to‘g‘ri boshqarilsin.",
+      "TanStack Query cache userlar o‘rtasida aralashib ketmasin.",
+      "Logout paytida user-specific cache tozalansin."
+    ],
+    "contract_rules": [
+      "Backend contractga mos kelmaydigan endpoint yoki field o‘ylab topma."
+    ],
+    "fixed": [
+      "Asl matn: «Mismatch bo‘lsa dokumentatsiya qil va backend bilan contractni moslashtir.» Tuzatildi: mismatch bo‘lsa docs/API_MISMATCHES.md ga yoz. Backend kodiga tegma; contractni moslashtirish backend jamoasi bilan kelishiladi."
+    ],
+    "added": [
+      "openapi.json da aniq bo‘lmasa docs/API_QUESTIONS.md ga yoz: refresh va CSRF mexanizmi; multipart upload usuli (presigned URL yoki chunk); playback session va signed authorization muddati; progress endpoint; permission save formati va versiya/ETag.",
+      "Generatsiya skripti package.json da bo‘lsin."
+    ]
+  },
+
+  "22_ux_quality_requirements": {
+    "page_states": [
+      "Loading skeleton.",
+      "Empty state.",
+      "Success state.",
+      "Error state.",
+      "Retry state.",
+      "Unauthorized state."
+    ],
+    "rules": [
+      "Mutation vaqtida double submission bloklansin.",
+      "Destructive action confirmation dialog orqali bajarilsin.",
+      "Delete modal ichida o‘chirilayotgan obyekt nomi ko‘rsatilsin.",
+      "Server operation tugamasdan fake success ko‘rsatma.",
+      "Toast xabarlari o‘zbek tilida bo‘lsin.",
+      "Error xabarlar texnik stack trace ko‘rsatmasin.",
+      "Keyboard navigation, focus management, aria-label va screen reader support bo‘lsin.",
+      "Reduced motion preference hurmat qilinsin."
+    ]
+  },
+
+  "23_performance": {
+    "items": [
+      "Route-based code splitting.",
+      "Lazy-loaded video player.",
+      "Image lazy loading.",
+      "Optimized bundle size.",
+      "Query deduplication.",
+      "Debounced search.",
+      "Efficient cache invalidation.",
+      "Avoid unnecessary re-render.",
+      "Large permission tree optimization.",
+      "No huge dependency without justification.",
+      "No autoplay video requests on category listing."
+    ],
+    "rule": "Faqat user video ochganda playback authorization olinishi kerak."
+  },
+
+  "24_testing": {
+    "unit_tests": [
+      "Phone normalization.",
+      "Form validation.",
+      "Permission tree calculations.",
+      "ALL mode.",
+      "Category inheritance.",
+      "Individual lesson selection.",
+      "Indeterminate checkbox state.",
+      "API error mapping.",
+      "Session refresh.",
+      "Route guards."
+    ],
+    "integration_tests": [
+      "User yaratish.",
+      "Category yaratish.",
+      "Lesson yaratish.",
+      "Permission saqlash.",
+      "Video upload states.",
+      "Password update."
+    ],
+    "playwright_e2e_scenarios": [
+      "1. ADMIN login.",
+      "2. Category create.",
+      "3. Video upload.",
+      "4. Video processing READY.",
+      "5. Lesson publish.",
+      "6. User create.",
+      "7. Individual lesson grant.",
+      "8. USER login.",
+      "9. USER faqat tanlangan lessonni ko‘radi.",
+      "10. USER unauthorized lesson URL orqali kira olmaydi.",
+      "11. Video player ishlaydi.",
+      "12. Permission revoke’dan keyin video yopiladi.",
+      "13. USER profilni tahrirlay olmaydi.",
+      "14. USER admin route’ga kira olmaydi.",
+      "15. Admin password change.",
+      "16. Mobile navigation.",
+      "17. Responsive layout.",
+      "18. Logout.",
+      "19. Session refresh.",
+      "20. Failed request va retry."
+    ],
+    "rules": [
+      "Real backend integratsiyasi bilan asosiy E2E flow bajarilsin.",
+      "Mock test natijalarini real integration natijasi sifatida taqdim etma."
+    ],
+    "added": [
+      "E2E 10 kutilgan natija: ruxsatsiz lesson URL da /403 yoki /404 sahifasi, lesson nomi ko‘rinmaydi.",
+      "Backend ishlamayotgan bo‘lsa, E2E «bajarilmadi (backend yo‘q)» deb belgilansin, PASS deb emas.",
+      "Package.json skriptlari: dev, build, typecheck, lint, test, e2e."
+    ]
+  },
+
+  "25_implementation_phases": {
+    "phases": [
+      "PHASE 1 — Project foundation va design system.",
+      "PHASE 2 — API contract va authentication.",
+      "PHASE 3 — Admin application shell va dashboard.",
+      "PHASE 4 — Category va lesson management.",
+      "PHASE 5 — Video upload experience.",
+      "PHASE 6 — User management.",
+      "PHASE 7 — Granular permission engine UI.",
+      "PHASE 8 — User learning portal.",
+      "PHASE 9 — Protected video player.",
+      "PHASE 10 — Settings, responsiveness va accessibility.",
+      "PHASE 11 — Real backend integration.",
+      "PHASE 12 — Testing va production build."
+    ],
+    "rules": ["Faqat UI rejasini yozib to‘xtama. Real implementatsiya qil."],
+    "fixed": [
+      "Asl matn: «Kritik blocker bo‘lmasa har bir phase’dan keyin mendan tasdiq so‘rama.» Tuzatildi: har safar faqat belgilangan fazalar bajariladi (kickoff.current_run). Faza oxirida to‘xta va hisobot ber. Belgilangan faza ichida tasdiq so‘rama, faqat 00_execution_rules dagi blocker holatlarida to‘xta."
+    ],
+    "added": {
+      "recommended_runs": [
+        { "run": 1, "phases": [1, 2] },
+        { "run": 2, "phases": [3, 4] },
+        { "run": 3, "phases": [5, 6] },
+        { "run": 4, "phases": [7] },
+        { "run": 5, "phases": [8, 9] },
+        { "run": 6, "phases": [10, 11, 12] }
+      ],
+      "per_phase_verification": {
+        "1": ["build", "typecheck", "lint", "design tokenlar", "/login statik UI"],
+        "2": ["generated client", "auth bootstrap", "single-flight refresh", "route guards", "unit testlar"],
+        "3": ["sidebar va drawer", "dashboard real data", "page state lar"],
+        "4": ["category va lesson CRUD", "reorder", "toast", "unsaved changes"],
+        "5": ["progress", "cancel va retry", "processing statuslari"],
+        "6": ["user CRUD", "server pagination", "debounce search"],
+        "7": ["ALL, CATEGORY, SELECTED", "indeterminate", "conflict", "reload restore"],
+        "8": ["faqat accessible kontent", "empty state", "progress"],
+        "9": ["HLS", "token refresh", "revoke", "progress throttle"],
+        "10": ["barcha breakpoint lar", "accessibility", "password change"],
+        "11": ["real API", "contract mismatch hisoboti"],
+        "12": ["unit", "integration", "E2E", "production build"]
+      }
+    }
+  },
+
+  "26_definition_of_done": {
+    "items": [
+      "Premium UI design.",
+      "Full responsive layout.",
+      "Real API integration.",
+      "Authentication working.",
+      "Role-based navigation working.",
+      "Category CRUD working.",
+      "Lesson CRUD working.",
+      "User CRUD working.",
+      "Granular permissions working.",
+      "Video upload working.",
+      "Protected video playback working.",
+      "Admin password change working.",
+      "No broken buttons.",
+      "No fake data.",
+      "No console errors.",
+      "Typecheck PASS.",
+      "ESLint PASS.",
+      "Unit tests PASS.",
+      "Integration tests PASS.",
+      "Playwright E2E PASS.",
+      "Production build PASS."
+    ],
+    "rule": "Bajarilmagan testni PASS deb belgilama.",
+    "added": [
+      "Bu ro‘yxat butun loyiha uchun. Har fazada faqat shu fazaga tegishli bandlar tekshiriladi (25.added.per_phase_verification)."
+    ]
+  },
+
+  "27_final_delivery_report": {
+    "items": [
+      "Implemented pages.",
+      "Architecture summary.",
+      "Design system summary.",
+      "API integration status.",
+      "Desktop screenshots.",
+      "Mobile screenshots.",
+      "Test results.",
+      "Build results.",
+      "Local run commands.",
+      "Environment variables.",
+      "Production deployment instructions.",
+      "Remaining blockers and risks."
+    ],
+    "goal": "Maqsad: tashqi ko‘rinishi premium, ichki arxitekturasi senior-level, barcha funksiyalari real ishlaydigan MASSAJ ACADEMY platformasi.",
+    "added": [
+      "Har faza oxirida qisqa hisobot: nima qilindi, har buyruq natijasi (PASS/FAIL), API_QUESTIONS va API_MISMATCHES mazmuni, qolgan blockerlar."
+    ]
+  },
+
+  "kickoff": {
+    "current_run": { "phases": [1, 2], "stop_after_phase": 2 },
+    "instruction": "Ushbu JSON ni va docs/openapi.json ni to‘liq o‘qi. Faqat current_run.phases dagi fazalarni real kod bilan bajar. Tugagach to‘xta va hisobot ber. START IMPLEMENTATION NOW."
+  }
+}
