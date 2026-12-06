@@ -1,14 +1,7 @@
 export { Badge, type BadgeProps } from './badge';
 export { BrandLogo } from './brand-logo';
 export { Button, type ButtonProps } from './button';
-export {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from './card';
+export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './card';
 export { ConfirmDialog } from './confirm-dialog';
 export {
   Dialog,

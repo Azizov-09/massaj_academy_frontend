@@ -8,10 +8,16 @@ export const dashboardHandlers = [
     await delay(120);
     const currentUser = authenticateRequest(request);
     if (!currentUser) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (currentUser.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const totalUsers = mockDb.users.length;

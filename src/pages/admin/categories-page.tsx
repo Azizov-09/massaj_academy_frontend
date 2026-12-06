@@ -55,13 +55,12 @@ export default function AdminCategoriesPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(() => searchParams.get('create') === '1');
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
 
   useEffect(() => {
     if (searchParams.get('create') === '1') {
-      setCreateOpen(true);
       const next = new URLSearchParams(searchParams);
       next.delete('create');
       setSearchParams(next, { replace: true });
@@ -304,10 +303,7 @@ export default function AdminCategoriesPage() {
                         )}
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        destructive
-                        onSelect={() => setDeletingCategory(category)}
-                      >
+                      <DropdownMenuItem destructive onSelect={() => setDeletingCategory(category)}>
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                         O‘chirish
                       </DropdownMenuItem>

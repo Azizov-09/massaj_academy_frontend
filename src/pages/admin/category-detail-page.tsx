@@ -11,7 +11,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { Lesson } from '@/entities/lesson/model/types';
 import {
@@ -61,7 +61,7 @@ export default function AdminCategoryDetailPage() {
   const deleteLessonMutation = useDeleteLessonMutation(categoryId);
   const reorderMutation = useReorderLessonsMutation(categoryId);
 
-  const [orderedLessons, setOrderedLessons] = useState<Lesson[]>([]);
+  const [optimisticLessons, setOptimisticLessons] = useState<Lesson[] | null>(null);
   const [draggedLessonId, setDraggedLessonId] = useState<string | null>(null);
 
   const [editCategoryOpen, setEditCategoryOpen] = useState(false);
@@ -70,11 +70,13 @@ export default function AdminCategoryDetailPage() {
   const [previewLesson, setPreviewLesson] = useState<Lesson | null>(null);
   const [deletingLesson, setDeletingLesson] = useState<Lesson | null>(null);
 
-  useEffect(() => {
-    if (data?.lessons) {
-      setOrderedLessons([...data.lessons].sort((a, b) => a.sortOrder - b.sortOrder));
-    }
-  }, [data?.lessons]);
+  const rawLessons = data?.lessons;
+  const serverLessons = useMemo(() => {
+    if (!rawLessons) return [];
+    return [...rawLessons].sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [rawLessons]);
+
+  const orderedLessons = optimisticLessons ?? serverLessons;
 
   if (isLoading) {
     return <CardGridSkeleton count={3} />;
@@ -87,12 +89,13 @@ export default function AdminCategoryDetailPage() {
   const { category } = data;
 
   const commitReorder = async (nextLessons: Lesson[], previousLessons: Lesson[]) => {
-    setOrderedLessons(nextLessons);
+    setOptimisticLessons(nextLessons);
     try {
       await reorderMutation.mutateAsync(nextLessons.map((l) => l.id));
+      setOptimisticLessons(null);
       toast.success('Tartib saqlandi', 'Videodarslar tartibi yangilandi.');
     } catch (err) {
-      setOrderedLessons(previousLessons);
+      setOptimisticLessons(previousLessons);
       toast.error('Tartibni saqlashda xatolik', getErrorMessage(err));
     }
   };
@@ -208,7 +211,12 @@ export default function AdminCategoryDetailPage() {
             </Button>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setEditCategoryOpen(true)}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditCategoryOpen(true)}
+              >
                 <Edit3 className="h-4 w-4" aria-hidden="true" />
                 Bo‘limni tahrirlash
               </Button>

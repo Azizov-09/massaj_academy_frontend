@@ -1,11 +1,6 @@
 import { delay, http, HttpResponse } from 'msw';
 import type { Category } from '@/entities/category/model/types';
-import {
-  authenticateRequest,
-  mockDb,
-  pushActivity,
-  syncCategoryLessonCounts,
-} from '../db';
+import { authenticateRequest, mockDb, pushActivity, syncCategoryLessonCounts } from '../db';
 
 interface CategoryBody {
   title?: string;
@@ -19,10 +14,16 @@ export const categoryHandlers = [
     await delay(100);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     syncCategoryLessonCounts();
@@ -54,16 +55,25 @@ export const categoryHandlers = [
     await delay(100);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     syncCategoryLessonCounts();
     const category = mockDb.categories.find((c) => c.id === params['categoryId']);
     if (!category) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Bo‘lim topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Bo‘lim topilmadi.' },
+        { status: 404 },
+      );
     }
 
     const lessons = mockDb.lessons
@@ -77,10 +87,16 @@ export const categoryHandlers = [
     await delay(120);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as CategoryBody;
@@ -109,7 +125,11 @@ export const categoryHandlers = [
     };
 
     mockDb.categories.unshift(created);
-    pushActivity('CATEGORY_CREATED', `Yangi bo‘lim qo‘shildi: ${created.title}`, `${user.firstName} ${user.lastName}`);
+    pushActivity(
+      'CATEGORY_CREATED',
+      `Yangi bo‘lim qo‘shildi: ${created.title}`,
+      `${user.firstName} ${user.lastName}`,
+    );
 
     return HttpResponse.json(created, { status: 201 });
   }),
@@ -118,15 +138,24 @@ export const categoryHandlers = [
     await delay(100);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const category = mockDb.categories.find((c) => c.id === params['categoryId']);
     if (!category) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Bo‘lim topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Bo‘lim topilmadi.' },
+        { status: 404 },
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as CategoryBody;
@@ -148,7 +177,11 @@ export const categoryHandlers = [
     }
     category.updatedAt = new Date().toISOString();
 
-    pushActivity('CATEGORY_UPDATED', `Bo‘lim tahrirlandi: ${category.title}`, `${user.firstName} ${user.lastName}`);
+    pushActivity(
+      'CATEGORY_UPDATED',
+      `Bo‘lim tahrirlandi: ${category.title}`,
+      `${user.firstName} ${user.lastName}`,
+    );
     return HttpResponse.json(category);
   }),
 
@@ -156,15 +189,24 @@ export const categoryHandlers = [
     await delay(90);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const category = mockDb.categories.find((c) => c.id === params['categoryId']);
     if (!category) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Bo‘lim topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Bo‘lim topilmadi.' },
+        { status: 404 },
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as { isPublished?: boolean };
@@ -184,21 +226,34 @@ export const categoryHandlers = [
     await delay(100);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const idx = mockDb.categories.findIndex((c) => c.id === params['categoryId']);
     if (idx === -1) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Bo‘lim topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Bo‘lim topilmadi.' },
+        { status: 404 },
+      );
     }
 
     const [removed] = mockDb.categories.splice(idx, 1);
     mockDb.lessons = mockDb.lessons.filter((l) => l.categoryId !== params['categoryId']);
     if (removed) {
-      pushActivity('CATEGORY_DELETED', `Bo‘lim o‘chirildi: ${removed.title}`, `${user.firstName} ${user.lastName}`);
+      pushActivity(
+        'CATEGORY_DELETED',
+        `Bo‘lim o‘chirildi: ${removed.title}`,
+        `${user.firstName} ${user.lastName}`,
+      );
     }
 
     return HttpResponse.json({ success: true });

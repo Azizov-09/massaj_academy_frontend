@@ -63,7 +63,9 @@ export function useUpdateCategoryMutation(categoryId: string) {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin', userId, 'categories'] }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.admin.categoryDetail(userId, categoryId) }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.admin.categoryDetail(userId, categoryId),
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboard(userId) }),
       ]);
     },

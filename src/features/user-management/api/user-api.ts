@@ -38,10 +38,7 @@ export async function listUsersApi(
   });
 }
 
-export async function getUserDetailApi(
-  userId: string,
-  signal?: AbortSignal,
-): Promise<UserRecord> {
+export async function getUserDetailApi(userId: string, signal?: AbortSignal): Promise<UserRecord> {
   return httpClient.get<UserRecord>(`/admin/users/${userId}`, { signal });
 }
 
@@ -65,10 +62,7 @@ export async function updateUserPasswordApi(
   });
 }
 
-export async function toggleUserStatusApi(
-  userId: string,
-  status: UserStatus,
-): Promise<UserRecord> {
+export async function toggleUserStatusApi(userId: string, status: UserStatus): Promise<UserRecord> {
   return httpClient.patch<UserRecord>(`/admin/users/${userId}/status`, { status });
 }
 

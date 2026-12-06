@@ -2,12 +2,7 @@ import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AdminLayout } from '@/app/layouts/admin-layout';
 import { ROUTES } from '@/shared/constants/routes';
-import {
-  AuthBootstrapSplash,
-  PublicOnlyRoute,
-  RequireAuth,
-  RootRedirect,
-} from './route-guards';
+import { AuthBootstrapSplash, PublicOnlyRoute, RequireAuth, RootRedirect } from './route-guards';
 
 const LoginPage = lazy(() => import('@/pages/auth/login-page'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/dashboard-page'));

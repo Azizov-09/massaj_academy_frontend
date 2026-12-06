@@ -19,7 +19,9 @@ export function useCreateLessonMutation(categoryId: string) {
     mutationFn: (payload: LessonMutationPayload) => createLessonApi(categoryId, payload),
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.admin.categoryDetail(userId, categoryId) }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.admin.categoryDetail(userId, categoryId),
+        }),
         queryClient.invalidateQueries({ queryKey: ['admin', userId, 'categories'] }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboard(userId) }),
       ]);
@@ -42,7 +44,9 @@ export function useUpdateLessonMutation(categoryId: string) {
     }) => updateLessonApi(lessonId, payload),
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.admin.categoryDetail(userId, categoryId) }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.admin.categoryDetail(userId, categoryId),
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboard(userId) }),
       ]);
     },
@@ -74,7 +78,9 @@ export function useDeleteLessonMutation(categoryId: string) {
     mutationFn: (lessonId: string) => deleteLessonApi(lessonId),
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.admin.categoryDetail(userId, categoryId) }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.admin.categoryDetail(userId, categoryId),
+        }),
         queryClient.invalidateQueries({ queryKey: ['admin', userId, 'categories'] }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboard(userId) }),
       ]);

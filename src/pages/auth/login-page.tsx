@@ -6,14 +6,7 @@ import { useAuth } from '@/features/authentication/model/auth-context';
 import type { NormalizedLoginPayload } from '@/features/authentication/model/login-schema';
 import { LoginForm } from '@/features/authentication/ui/login-form';
 import { getErrorMessage } from '@/shared/api/errors';
-import {
-  BrandLogo,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/shared/ui';
+import { BrandLogo, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui';
 
 const PLATFORM_HIGHLIGHTS = [
   {

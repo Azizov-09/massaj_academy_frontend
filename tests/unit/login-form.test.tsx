@@ -1,11 +1,30 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { AuthProvider } from '@/features/authentication/model/auth-context';
 import { LoginForm } from '@/features/authentication/ui/login-form';
 import LoginPage from '@/pages/auth/login-page';
+import { ToastProvider } from '@/shared/ui';
 
-describe('LoginPage & LoginForm (Phase 1 static UI)', () => {
+function renderLoginPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <LoginPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe('LoginPage & LoginForm', () => {
   it('renders MASSAJ ACADEMY branding and required login elements without registration or forgot-password links', () => {
-    render(<LoginPage />);
+    renderLoginPage();
 
     expect(screen.getAllByText('MASSAJ ACADEMY').length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { name: 'Xush kelibsiz' })).toBeInTheDocument();

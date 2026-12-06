@@ -507,7 +507,11 @@ export function syncCategoryLessonCounts(): void {
   }
 }
 
-export function pushActivity(action: string, description: string, actorName = 'Dilshod Karimov'): void {
+export function pushActivity(
+  action: string,
+  description: string,
+  actorName = 'Dilshod Karimov',
+): void {
   mockDb.activities.unshift({
     id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     action,

@@ -1,10 +1,5 @@
 import { delay, http, HttpResponse } from 'msw';
-import {
-  authenticateRequest,
-  issueMockToken,
-  mockDb,
-  toAuthUser,
-} from '../db';
+import { authenticateRequest, issueMockToken, mockDb, toAuthUser } from '../db';
 
 interface LoginBody {
   phone?: string;

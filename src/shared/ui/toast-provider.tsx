@@ -1,12 +1,5 @@
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useMemo,
-  useState,
-} from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 export type ToastVariant = 'success' | 'error' | 'info';

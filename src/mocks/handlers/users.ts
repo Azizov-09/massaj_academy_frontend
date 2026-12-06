@@ -25,10 +25,16 @@ export const userHandlers = [
     await delay(100);
     const currentUser = authenticateRequest(request);
     if (!currentUser) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (currentUser.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const url = new URL(request.url);
@@ -84,15 +90,24 @@ export const userHandlers = [
     await delay(80);
     const currentUser = authenticateRequest(request);
     if (!currentUser) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (currentUser.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const target = mockDb.users.find((u) => u.id === params['userId']);
     if (!target) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' },
+        { status: 404 },
+      );
     }
 
     return HttpResponse.json(stripPassword(target));
@@ -102,10 +117,16 @@ export const userHandlers = [
     await delay(120);
     const currentUser = authenticateRequest(request);
     if (!currentUser) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (currentUser.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as CreateUserBody;
@@ -163,15 +184,24 @@ export const userHandlers = [
     await delay(100);
     const currentUser = authenticateRequest(request);
     if (!currentUser) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (currentUser.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const target = mockDb.users.find((u) => u.id === params['userId']);
     if (!target) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' },
+        { status: 404 },
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as UpdateUserBody;
@@ -203,21 +233,33 @@ export const userHandlers = [
     await delay(100);
     const currentUser = authenticateRequest(request);
     if (!currentUser) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (currentUser.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const target = mockDb.users.find((u) => u.id === params['userId']);
     if (!target) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' },
+        { status: 404 },
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as { newPassword?: string };
     if (!body.newPassword || body.newPassword.length < 8) {
       return HttpResponse.json(
-        { code: 'VALIDATION_ERROR', message: 'Yangi parol kamida 8 ta belgidan iborat bo‘lishi kerak.' },
+        {
+          code: 'VALIDATION_ERROR',
+          message: 'Yangi parol kamida 8 ta belgidan iborat bo‘lishi kerak.',
+        },
         { status: 422 },
       );
     }
@@ -236,15 +278,24 @@ export const userHandlers = [
     await delay(90);
     const currentUser = authenticateRequest(request);
     if (!currentUser) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (currentUser.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const target = mockDb.users.find((u) => u.id === params['userId']);
     if (!target) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' },
+        { status: 404 },
+      );
     }
     if (target.id === currentUser.id) {
       return HttpResponse.json(
@@ -269,21 +320,33 @@ export const userHandlers = [
     await delay(100);
     const currentUser = authenticateRequest(request);
     if (!currentUser) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (currentUser.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const idx = mockDb.users.findIndex((u) => u.id === params['userId']);
     if (idx === -1) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' },
+        { status: 404 },
+      );
     }
 
     const target = mockDb.users[idx];
     if (target?.id === currentUser.id) {
       return HttpResponse.json(
-        { code: 'SELF_DELETE_FORBIDDEN', message: 'Joriy administrator hisobini o‘chirib bo‘lmaydi.' },
+        {
+          code: 'SELF_DELETE_FORBIDDEN',
+          message: 'Joriy administrator hisobini o‘chirib bo‘lmaydi.',
+        },
         { status: 400 },
       );
     }

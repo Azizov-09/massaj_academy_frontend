@@ -13,7 +13,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/features/authentication/model/auth-context';
 import { ROUTES } from '@/shared/constants/routes';
@@ -178,7 +178,9 @@ function SidebarContent({
                     <Icon
                       className={cn(
                         'h-5 w-5 shrink-0',
-                        isActive ? 'text-primary-text' : 'text-text-secondary group-hover:text-text-primary',
+                        isActive
+                          ? 'text-primary-text'
+                          : 'text-text-secondary group-hover:text-text-primary',
                       )}
                     />
                     {!collapsed ? <span className="truncate">{item.label}</span> : null}
@@ -229,13 +231,14 @@ export function AdminLayout() {
   const navigate = useNavigate();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
+  const mobileMenuOpen = mobileMenuPath === location.pathname;
+
+  const setMobileMenuOpen = (open: boolean) => {
+    setMobileMenuPath(open ? location.pathname : null);
+  };
 
   const pageMeta = useMemo(() => resolvePageMeta(location.pathname), [location.pathname]);
-
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [location.pathname]);
 
   const userName = user ? `${user.firstName} ${user.lastName}` : 'Administrator';
   const initials = user ? getInitials(user.firstName, user.lastName) : 'AD';
@@ -323,10 +326,16 @@ export function AdminLayout() {
               </Button>
 
               <div className="min-w-0">
-                <nav aria-label="Breadcrumb" className="hidden items-center gap-1.5 text-xs text-text-secondary sm:flex">
+                <nav
+                  aria-label="Breadcrumb"
+                  className="hidden items-center gap-1.5 text-xs text-text-secondary sm:flex"
+                >
                   <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   {pageMeta.breadcrumbs.map((crumb, index) => (
-                    <span key={`${crumb.label}-${index}`} className="inline-flex items-center gap-1.5">
+                    <span
+                      key={`${crumb.label}-${index}`}
+                      className="inline-flex items-center gap-1.5"
+                    >
                       {index > 0 ? <ChevronRight className="h-3 w-3" aria-hidden="true" /> : null}
                       {crumb.to ? (
                         <Link to={crumb.to} className="hover:text-primary-text hover:underline">

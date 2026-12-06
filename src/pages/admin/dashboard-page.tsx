@@ -74,17 +74,15 @@ export default function AdminDashboardPage() {
   }
 
   if (isError || !data) {
-    return (
-      <ErrorState
-        description={getErrorMessage(error)}
-        onRetry={() => void refetch()}
-      />
-    );
+    return <ErrorState description={getErrorMessage(error)} onRetry={() => void refetch()} />;
   }
 
   const storagePercent =
     data.storageUsage.quotaBytes > 0
-      ? Math.min(100, Math.round((data.storageUsage.usedBytes / data.storageUsage.quotaBytes) * 100))
+      ? Math.min(
+          100,
+          Math.round((data.storageUsage.usedBytes / data.storageUsage.quotaBytes) * 100),
+        )
       : 0;
 
   const statCards = [
@@ -148,7 +146,10 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Stat Cards */}
-      <section aria-label="Asosiy ko‘rsatkichlar" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section
+        aria-label="Asosiy ko‘rsatkichlar"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
         {statCards.map((item) => {
           const Icon = item.icon;
           return (
@@ -158,7 +159,9 @@ export default function AdminDashboardPage() {
                   <p className="text-xs font-medium text-text-secondary">{item.label}</p>
                   <p className="text-3xl font-bold text-text-primary">{item.value}</p>
                 </div>
-                <div className={`flex h-12 w-12 items-center justify-center rounded-[12px] ${item.tone}`}>
+                <div
+                  className={`flex h-12 w-12 items-center justify-center rounded-[12px] ${item.tone}`}
+                >
                   <Icon className="h-6 w-6" aria-hidden="true" />
                 </div>
               </CardContent>
@@ -240,7 +243,8 @@ export default function AdminDashboardPage() {
               />
             </div>
             <p className="text-xs text-text-secondary">
-              Bo‘sh joy: {formatBytes(Math.max(0, data.storageUsage.quotaBytes - data.storageUsage.usedBytes))}
+              Bo‘sh joy:{' '}
+              {formatBytes(Math.max(0, data.storageUsage.quotaBytes - data.storageUsage.usedBytes))}
             </p>
           </CardContent>
         </Card>
@@ -255,7 +259,10 @@ export default function AdminDashboardPage() {
               <CardTitle className="text-base">Oxirgi qo‘shilgan foydalanuvchilar</CardTitle>
               <CardDescription>So‘nggi ro‘yxatga olingan hisoblar</CardDescription>
             </div>
-            <Link to={ROUTES.ADMIN_USERS} className="text-xs font-semibold text-primary-text hover:underline">
+            <Link
+              to={ROUTES.ADMIN_USERS}
+              className="text-xs font-semibold text-primary-text hover:underline"
+            >
               Barchasi
             </Link>
           </CardHeader>
@@ -298,7 +305,10 @@ export default function AdminDashboardPage() {
               <CardTitle className="text-base">Oxirgi yuklangan videolar</CardTitle>
               <CardDescription>Darsliklardagi yangi video materiallar</CardDescription>
             </div>
-            <Link to={ROUTES.ADMIN_CATEGORIES} className="text-xs font-semibold text-primary-text hover:underline">
+            <Link
+              to={ROUTES.ADMIN_CATEGORIES}
+              className="text-xs font-semibold text-primary-text hover:underline"
+            >
               Barchasi
             </Link>
           </CardHeader>
@@ -313,7 +323,9 @@ export default function AdminDashboardPage() {
                   className="flex items-start justify-between gap-3 rounded-[var(--radius-control)] border border-border p-3 transition-colors hover:bg-surface-muted"
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <p className="truncate text-sm font-semibold text-text-primary">{video.title}</p>
+                    <p className="truncate text-sm font-semibold text-text-primary">
+                      {video.title}
+                    </p>
                     <p className="truncate text-xs text-text-secondary">
                       {video.categoryTitle} • {formatDuration(video.durationSeconds)}
                     </p>
@@ -360,7 +372,8 @@ export default function AdminDashboardPage() {
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <p className="text-xs font-medium text-text-primary">{act.description}</p>
                     <p className="text-[11px] text-text-secondary">
-                      {act.actorName} • {formatUzDateTime(act.createdAt)} • {formatUzDate(act.createdAt)}
+                      {act.actorName} • {formatUzDateTime(act.createdAt)} •{' '}
+                      {formatUzDate(act.createdAt)}
                     </p>
                   </div>
                 </div>

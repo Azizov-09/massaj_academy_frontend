@@ -87,7 +87,7 @@ export default function AdminUsersPage() {
   const debouncedSearch = useDebounce(searchInput, 300);
   const [filterPreset, setFilterPreset] = useState<FilterPreset>('ALL');
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(() => searchParams.get('create') === '1');
   const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
   const [resetPasswordUser, setResetPasswordUser] = useState<UserRecord | null>(null);
   const [statusTargetUser, setStatusTargetUser] = useState<UserRecord | null>(null);
@@ -95,16 +95,11 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     if (searchParams.get('create') === '1') {
-      setCreateOpen(true);
       const next = new URLSearchParams(searchParams);
       next.delete('create');
       setSearchParams(next, { replace: true });
     }
   }, [searchParams, setSearchParams]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, filterPreset]);
 
   const statusParam =
     filterPreset === 'ACTIVE' || filterPreset === 'BLOCKED' ? filterPreset : 'ALL';
@@ -188,7 +183,10 @@ export default function AdminUsersPage() {
             <Input
               type="search"
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              onChange={(e) => {
+                setSearchInput(e.target.value);
+                setPage(1);
+              }}
               placeholder="Ism, familiya yoki telefon raqami bo‘yicha qidirish..."
               aria-label="Foydalanuvchilarni qidirish"
               className="pl-10"
@@ -200,7 +198,10 @@ export default function AdminUsersPage() {
               <button
                 key={option.value}
                 type="button"
-                onClick={() => setFilterPreset(option.value)}
+                onClick={() => {
+                  setFilterPreset(option.value);
+                  setPage(1);
+                }}
                 className={cn(
                   'cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
                   filterPreset === option.value
@@ -487,10 +488,7 @@ export default function AdminUsersPage() {
       {/* Dialogs */}
       <CreateUserDialog open={createOpen} onOpenChange={setCreateOpen} />
       <EditUserDialog user={editingUser} onClose={() => setEditingUser(null)} />
-      <ResetPasswordDialog
-        user={resetPasswordUser}
-        onClose={() => setResetPasswordUser(null)}
-      />
+      <ResetPasswordDialog user={resetPasswordUser} onClose={() => setResetPasswordUser(null)} />
 
       <ConfirmDialog
         open={Boolean(statusTargetUser)}

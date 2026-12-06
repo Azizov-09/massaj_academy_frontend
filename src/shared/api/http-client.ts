@@ -149,12 +149,7 @@ async function executeFetch<T>(
       method,
       headers: requestHeaders,
       credentials: 'include',
-      body:
-        body === undefined
-          ? undefined
-          : body instanceof FormData
-            ? body
-            : JSON.stringify(body),
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
       signal: controller.signal,
     });
 
