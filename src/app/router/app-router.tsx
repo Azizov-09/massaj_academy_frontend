@@ -13,6 +13,9 @@ const LoginPage = lazy(() => import('@/pages/auth/login-page'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/dashboard-page'));
 const AdminCategoriesPage = lazy(() => import('@/pages/admin/categories-page'));
 const AdminCategoryDetailPage = lazy(() => import('@/pages/admin/category-detail-page'));
+const AdminUsersPage = lazy(() => import('@/pages/admin/users-page'));
+const AdminUserDetailPage = lazy(() => import('@/pages/admin/user-detail-page'));
+const AdminUserAccessPage = lazy(() => import('@/pages/admin/user-access-page'));
 const AdminSettingsPage = lazy(() => import('@/pages/admin/settings-page'));
 const LearningHomePage = lazy(() => import('@/pages/learning/learning-home-page'));
 const ForbiddenPage = lazy(() => import('@/pages/errors/forbidden-page'));
@@ -53,6 +56,18 @@ const router = createBrowserRouter([
           {
             path: 'categories/:categoryId',
             element: withSuspense(<AdminCategoryDetailPage />),
+          },
+          {
+            path: 'users',
+            element: withSuspense(<AdminUsersPage />),
+          },
+          {
+            path: 'users/:userId',
+            element: withSuspense(<AdminUserDetailPage />),
+          },
+          {
+            path: 'users/:userId/access',
+            element: withSuspense(<AdminUserAccessPage />),
           },
           {
             path: 'settings',

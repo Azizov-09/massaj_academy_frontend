@@ -1,0 +1,117 @@
+import { ArrowLeft, BookPlus, Edit3, KeyRound } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { useUserDetailQuery } from '@/features/user-management/model/use-users';
+import { EditUserDialog } from '@/features/user-management/ui/edit-user-dialog';
+import { ResetPasswordDialog } from '@/features/user-management/ui/reset-password-dialog';
+import { getErrorMessage } from '@/shared/api/errors';
+import { ROUTES } from '@/shared/constants/routes';
+import { formatUzDate, formatUzPhoneDisplay, getInitials } from '@/shared/lib/format';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  ErrorState,
+  Skeleton,
+} from '@/shared/ui';
+
+export default function AdminUserDetailPage() {
+  const { userId = '' } = useParams();
+  const { data: user, isLoading, isError, error, refetch } = useUserDetailQuery(userId);
+  const [editOpen, setEditOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="space-y-4 pt-6">
+          <Skeleton className="h-12 w-48" />
+          <Skeleton className="h-24 w-full" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (isError || !user) {
+    return <ErrorState description={getErrorMessage(error)} onRetry={() => void refetch()} />;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button asChild variant="outline" size="sm">
+          <Link to={ROUTES.ADMIN_USERS}>
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Orqaga qaytish
+          </Link>
+        </Button>
+
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+            <Edit3 className="h-4 w-4" aria-hidden="true" />
+            Tahrirlash
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setResetOpen(true)}>
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            Parolni yangilash
+          </Button>
+          <Button asChild size="sm">
+            <Link to={`/admin/users/${user.id}/access`}>
+              <BookPlus className="h-4 w-4" aria-hidden="true" />
+              Darsliklarga ruxsat
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center gap-4">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-light text-lg font-bold text-primary-text">
+            {getInitials(user.firstName, user.lastName)}
+          </div>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle>
+                {user.firstName} {user.lastName}
+              </CardTitle>
+              <Badge variant={user.status === 'ACTIVE' ? 'success' : 'danger'}>
+                {user.status === 'ACTIVE' ? 'Faol' : 'Bloklangan'}
+              </Badge>
+            </div>
+            <p className="font-mono text-sm text-text-secondary">
+              {formatUzPhoneDisplay(user.phone)}
+            </p>
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-4 border-t border-border pt-6 sm:grid-cols-3">
+          <div>
+            <p className="text-xs text-text-secondary">Ruxsat rejimi</p>
+            <p className="mt-1 text-sm font-semibold text-text-primary">
+              {user.accessMode === 'ALL'
+                ? 'Barcha darsliklar'
+                : `Tanlangan (${user.assignedLessonsCount} ta dars)`}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-text-secondary">Biriktirilgan bo‘limlar</p>
+            <p className="mt-1 text-sm font-semibold text-text-primary">
+              {user.assignedCategoriesCount} ta bo‘lim
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-text-secondary">Qo‘shilgan sana</p>
+            <p className="mt-1 text-sm font-semibold text-text-primary">
+              {formatUzDate(user.createdAt)}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <EditUserDialog user={editOpen ? user : null} onClose={() => setEditOpen(false)} />
+      <ResetPasswordDialog user={resetOpen ? user : null} onClose={() => setResetOpen(false)} />
+    </div>
+  );
+}
