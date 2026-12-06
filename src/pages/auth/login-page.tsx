@@ -1,6 +1,19 @@
 import { BookOpenCheck, ShieldCheck, Video } from 'lucide-react';
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { getHomeRouteForRole } from '@/app/router/route-guards';
+import { useAuth } from '@/features/authentication/model/auth-context';
+import type { NormalizedLoginPayload } from '@/features/authentication/model/login-schema';
 import { LoginForm } from '@/features/authentication/ui/login-form';
-import { BrandLogo, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui';
+import { getErrorMessage } from '@/shared/api/errors';
+import {
+  BrandLogo,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/shared/ui';
 
 const PLATFORM_HIGHLIGHTS = [
   {
@@ -21,6 +34,34 @@ const PLATFORM_HIGHLIGHTS = [
 ] as const;
 
 export default function LoginPage() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const handleLogin = async (payload: NormalizedLoginPayload) => {
+    setAuthError(null);
+    try {
+      const authenticatedUser = await login(payload);
+      const fromPath = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+      const roleHome = getHomeRouteForRole(authenticatedUser.role);
+
+      if (
+        fromPath &&
+        ((authenticatedUser.role === 'ADMIN' && fromPath.startsWith('/admin')) ||
+          (authenticatedUser.role === 'USER' &&
+            (fromPath.startsWith('/learning') || fromPath === '/profile')))
+      ) {
+        navigate(fromPath, { replace: true });
+        return;
+      }
+
+      navigate(roleHome, { replace: true });
+    } catch (error) {
+      setAuthError(getErrorMessage(error));
+    }
+  };
+
   return (
     <main className="min-h-screen bg-background px-4 py-8 sm:px-6 lg:flex lg:items-center lg:justify-center lg:px-8">
       <div className="mx-auto grid w-full max-w-5xl items-center gap-8 lg:grid-cols-12 lg:gap-12">
@@ -84,7 +125,7 @@ export default function LoginPage() {
             </CardHeader>
 
             <CardContent>
-              <LoginForm />
+              <LoginForm onSubmitPayload={handleLogin} externalError={authError} />
             </CardContent>
           </Card>
         </section>

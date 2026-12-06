@@ -1,57 +1,63 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { ROUTES } from '@/shared/constants/routes';
-import { Skeleton } from '@/shared/ui';
+import {
+  AuthBootstrapSplash,
+  PublicOnlyRoute,
+  RequireAuth,
+  RootRedirect,
+} from './route-guards';
 
 const LoginPage = lazy(() => import('@/pages/auth/login-page'));
+const AdminDashboardPage = lazy(() => import('@/pages/admin/dashboard-page'));
+const LearningHomePage = lazy(() => import('@/pages/learning/learning-home-page'));
 const ForbiddenPage = lazy(() => import('@/pages/errors/forbidden-page'));
 const NotFoundPage = lazy(() => import('@/pages/errors/not-found-page'));
 
-function PageLoader() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center bg-background px-4"
-      aria-label="Sahifa yuklanmoqda"
-    >
-      <div className="w-full max-w-md space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-6">
-        <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-11 w-full" />
-        <Skeleton className="h-11 w-full" />
-        <Skeleton className="h-12 w-full" />
-      </div>
-    </div>
-  );
+function withSuspense(node: React.ReactNode) {
+  return <Suspense fallback={<AuthBootstrapSplash />}>{node}</Suspense>;
 }
 
 const router = createBrowserRouter([
   {
     path: '/',
-    element: <Navigate to={ROUTES.LOGIN} replace />,
+    element: <RootRedirect />,
   },
   {
     path: ROUTES.LOGIN,
-    element: (
-      <Suspense fallback={<PageLoader />}>
-        <LoginPage />
-      </Suspense>
-    ),
+    element: <PublicOnlyRoute>{withSuspense(<LoginPage />)}</PublicOnlyRoute>,
+  },
+  {
+    path: ROUTES.ADMIN_ROOT,
+    element: <RequireAuth allowedRoles={['ADMIN']} />,
+    children: [
+      {
+        index: true,
+        element: <Navigate to={ROUTES.ADMIN_DASHBOARD} replace />,
+      },
+      {
+        path: 'dashboard',
+        element: withSuspense(<AdminDashboardPage />),
+      },
+    ],
+  },
+  {
+    path: ROUTES.LEARNING_HOME,
+    element: <RequireAuth allowedRoles={['USER']} />,
+    children: [
+      {
+        index: true,
+        element: withSuspense(<LearningHomePage />),
+      },
+    ],
   },
   {
     path: ROUTES.FORBIDDEN,
-    element: (
-      <Suspense fallback={<PageLoader />}>
-        <ForbiddenPage />
-      </Suspense>
-    ),
+    element: withSuspense(<ForbiddenPage />),
   },
   {
     path: ROUTES.NOT_FOUND,
-    element: (
-      <Suspense fallback={<PageLoader />}>
-        <NotFoundPage />
-      </Suspense>
-    ),
+    element: withSuspense(<NotFoundPage />),
   },
   {
     path: '*',
