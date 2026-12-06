@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
+import { AdminLayout } from '@/app/layouts/admin-layout';
 import { ROUTES } from '@/shared/constants/routes';
 import {
   AuthBootstrapSplash,
@@ -10,6 +11,7 @@ import {
 
 const LoginPage = lazy(() => import('@/pages/auth/login-page'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/dashboard-page'));
+const AdminSettingsPage = lazy(() => import('@/pages/admin/settings-page'));
 const LearningHomePage = lazy(() => import('@/pages/learning/learning-home-page'));
 const ForbiddenPage = lazy(() => import('@/pages/errors/forbidden-page'));
 const NotFoundPage = lazy(() => import('@/pages/errors/not-found-page'));
@@ -32,12 +34,21 @@ const router = createBrowserRouter([
     element: <RequireAuth allowedRoles={['ADMIN']} />,
     children: [
       {
-        index: true,
-        element: <Navigate to={ROUTES.ADMIN_DASHBOARD} replace />,
-      },
-      {
-        path: 'dashboard',
-        element: withSuspense(<AdminDashboardPage />),
+        element: <AdminLayout />,
+        children: [
+          {
+            index: true,
+            element: <Navigate to={ROUTES.ADMIN_DASHBOARD} replace />,
+          },
+          {
+            path: 'dashboard',
+            element: withSuspense(<AdminDashboardPage />),
+          },
+          {
+            path: 'settings',
+            element: withSuspense(<AdminSettingsPage />),
+          },
+        ],
       },
     ],
   },
