@@ -9,12 +9,15 @@ import {
   GripVertical,
   Play,
   Plus,
+  RefreshCw,
+  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { Lesson } from '@/entities/lesson/model/types';
 import {
+  useCategoriesQuery,
   useCategoryDetailQuery,
   useUpdateCategoryMutation,
 } from '@/features/category-management/model/use-categories';
@@ -24,7 +27,6 @@ import {
   reorderLessonList,
 } from '@/features/lesson-management/model/reorder-utils';
 import {
-  useCreateLessonMutation,
   useDeleteLessonMutation,
   useReorderLessonsMutation,
   useToggleLessonPublishMutation,
@@ -32,6 +34,8 @@ import {
 } from '@/features/lesson-management/model/use-lessons';
 import { LessonFormDialog } from '@/features/lesson-management/ui/lesson-form-dialog';
 import { LessonPreviewDialog } from '@/features/lesson-management/ui/lesson-preview-dialog';
+import { retryMediaProcessingApi } from '@/features/video-upload/api/upload-api';
+import { VideoUploadDialog } from '@/features/video-upload/ui/video-upload-dialog';
 import { getErrorMessage } from '@/shared/api/errors';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/lib/cn';
@@ -53,9 +57,9 @@ export default function AdminCategoryDetailPage() {
   const toast = useToast();
 
   const { data, isLoading, isError, error, refetch } = useCategoryDetailQuery(categoryId);
+  const { data: categoriesData } = useCategoriesQuery({ status: 'ALL' });
   const updateCategoryMutation = useUpdateCategoryMutation(categoryId);
 
-  const createLessonMutation = useCreateLessonMutation(categoryId);
   const updateLessonMutation = useUpdateLessonMutation(categoryId);
   const togglePublishMutation = useToggleLessonPublishMutation(categoryId);
   const deleteLessonMutation = useDeleteLessonMutation(categoryId);
@@ -65,7 +69,8 @@ export default function AdminCategoryDetailPage() {
   const [draggedLessonId, setDraggedLessonId] = useState<string | null>(null);
 
   const [editCategoryOpen, setEditCategoryOpen] = useState(false);
-  const [createLessonOpen, setCreateLessonOpen] = useState(false);
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [replaceLesson, setReplaceLesson] = useState<Lesson | null>(null);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [previewLesson, setPreviewLesson] = useState<Lesson | null>(null);
   const [deletingLesson, setDeletingLesson] = useState<Lesson | null>(null);
@@ -135,17 +140,11 @@ export default function AdminCategoryDetailPage() {
     }
   };
 
-  const handleCreateLesson = async (values: {
-    title: string;
-    description: string | null;
-    durationSeconds: number;
-    thumbnailUrl: string | null;
-    isPublished: boolean;
-  }) => {
+  const handleRetryProcessing = async (lesson: Lesson) => {
     try {
-      await createLessonMutation.mutateAsync(values);
-      toast.success('Videodars qo‘shildi', values.title);
-      setCreateLessonOpen(false);
+      await retryMediaProcessingApi(lesson.id);
+      toast.success('Qayta ishlash boshlandi', lesson.title);
+      void refetch();
     } catch (err) {
       toast.error('Xatolik', getErrorMessage(err));
     }
@@ -220,7 +219,7 @@ export default function AdminCategoryDetailPage() {
                 <Edit3 className="h-4 w-4" aria-hidden="true" />
                 Bo‘limni tahrirlash
               </Button>
-              <Button type="button" size="sm" onClick={() => setCreateLessonOpen(true)}>
+              <Button type="button" size="sm" onClick={() => setUploadDialogOpen(true)}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Video qo‘shish
               </Button>
@@ -248,7 +247,7 @@ export default function AdminCategoryDetailPage() {
           title="Bu bo‘limda hali videodarslar yo‘q"
           description="Birinchi videodarsni qo‘shib, o‘quv dasturini shakllantiring."
           action={
-            <Button type="button" onClick={() => setCreateLessonOpen(true)}>
+            <Button type="button" onClick={() => setUploadDialogOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               Video qo‘shish
             </Button>
@@ -402,6 +401,26 @@ export default function AdminCategoryDetailPage() {
                       </>
                     )}
                   </Button>
+                  {lesson.processingStatus === 'FAILED' ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleRetryProcessing(lesson)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Qayta ishlash
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setReplaceLesson(lesson)}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Videoni almashtirish
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
@@ -436,12 +455,19 @@ export default function AdminCategoryDetailPage() {
         onSubmitValues={handleUpdateCategory}
       />
 
-      {/* Create Lesson Dialog */}
-      <LessonFormDialog
-        open={createLessonOpen}
-        onOpenChange={setCreateLessonOpen}
-        isPending={createLessonMutation.isPending}
-        onSubmitValues={handleCreateLesson}
+      {/* Video Upload Dialog (New Upload & Video Replacement) */}
+      <VideoUploadDialog
+        open={uploadDialogOpen || Boolean(replaceLesson)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setUploadDialogOpen(false);
+            setReplaceLesson(null);
+          }
+        }}
+        categories={categoriesData?.items ?? [category]}
+        defaultCategoryId={category.id}
+        nextSortOrder={orderedLessons.length + 1}
+        replaceLesson={replaceLesson}
       />
 
       {/* Edit Lesson Dialog */}

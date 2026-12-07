@@ -1,10 +1,48 @@
 import type { Category } from '@/entities/category/model/types';
 import type { Lesson } from '@/entities/lesson/model/types';
 import type { RecentActivityItem } from '@/entities/media/model/types';
+import type { UserAccess } from '@/entities/permission/model/types';
 import type { AuthUser, UserRecord } from '@/entities/user/model/types';
 
 export interface MockUserEntry extends UserRecord {
   password: string;
+}
+
+export interface MockUploadSession {
+  uploadId: string;
+  lessonId: string;
+  categoryId: string;
+  title: string;
+  description: string | null;
+  sortOrder: number;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  durationSeconds: number;
+  isReplacement: boolean;
+  cancelled: boolean;
+  parts: Map<number, Blob>;
+}
+
+export interface MockLessonProgress {
+  lessonId: string;
+  positionSeconds: number;
+  durationSeconds: number;
+  completed: boolean;
+  updatedAt: string;
+}
+
+export interface MockPlaybackSession {
+  sessionId: string;
+  userId: string;
+  lessonId: string;
+  expiresAt: number;
+  streamUrl: string;
+  streamType: 'mp4' | 'hls';
+}
+
+export interface MockPlatformSettings {
+  platformName: string;
 }
 
 export interface MockDatabase {
@@ -14,6 +52,13 @@ export interface MockDatabase {
   activities: RecentActivityItem[];
   activeRefreshUserId: string | null;
   validTokens: Map<string, string>;
+  permissions: Map<string, UserAccess>;
+  progress: Map<string, MockLessonProgress>;
+  uploadSessions: Map<string, MockUploadSession>;
+  processingPollCounts: Map<string, number>;
+  uploadedMediaBlobs: Map<string, Blob>;
+  playbackSessions: Map<string, MockPlaybackSession>;
+  platformSettings: MockPlatformSettings;
 }
 
 const INITIAL_USERS: MockUserEntry[] = [
@@ -459,14 +504,63 @@ const INITIAL_ACTIVITIES: RecentActivityItem[] = [
   },
 ];
 
+function buildInitialPermissions(users: MockUserEntry[]): Map<string, UserAccess> {
+  const map = new Map<string, UserAccess>();
+  for (const user of users) {
+    if (user.id === 'usr-user-1') {
+      map.set(user.id, {
+        mode: 'SELECTED',
+        categoryIds: ['cat-1'],
+        lessonIds: ['les-201', 'les-202'],
+        version: 1,
+      });
+    } else if (user.accessMode === 'ALL') {
+      map.set(user.id, {
+        mode: 'ALL',
+        categoryIds: [],
+        lessonIds: [],
+        version: 1,
+      });
+    } else {
+      map.set(user.id, {
+        mode: 'SELECTED',
+        categoryIds: ['cat-1'],
+        lessonIds: [],
+        version: 1,
+      });
+    }
+  }
+  return map;
+}
+
+function buildInitialProgress(): Map<string, MockLessonProgress> {
+  const map = new Map<string, MockLessonProgress>();
+  map.set('usr-user-1:les-101', {
+    lessonId: 'les-101',
+    positionSeconds: 245,
+    durationSeconds: 745,
+    completed: false,
+    updatedAt: '2026-03-19T12:00:00.000Z',
+  });
+  return map;
+}
+
 function cloneInitialDb(): MockDatabase {
+  const users = structuredClone(INITIAL_USERS);
   return {
-    users: structuredClone(INITIAL_USERS),
+    users,
     categories: structuredClone(INITIAL_CATEGORIES),
     lessons: structuredClone(INITIAL_LESSONS),
     activities: structuredClone(INITIAL_ACTIVITIES),
     activeRefreshUserId: null,
     validTokens: new Map<string, string>(),
+    permissions: buildInitialPermissions(users),
+    progress: buildInitialProgress(),
+    uploadSessions: new Map<string, MockUploadSession>(),
+    processingPollCounts: new Map<string, number>(),
+    uploadedMediaBlobs: new Map<string, Blob>(),
+    playbackSessions: new Map<string, MockPlaybackSession>(),
+    platformSettings: { platformName: 'MASSAJ ACADEMY' },
   };
 }
 
@@ -480,6 +574,65 @@ export function resetMockDb(): void {
   mockDb.activities = fresh.activities;
   mockDb.activeRefreshUserId = null;
   mockDb.validTokens.clear();
+  mockDb.permissions = fresh.permissions;
+  mockDb.progress = fresh.progress;
+  mockDb.uploadSessions.clear();
+  mockDb.processingPollCounts.clear();
+  mockDb.uploadedMediaBlobs.clear();
+  mockDb.playbackSessions.clear();
+  mockDb.platformSettings = fresh.platformSettings;
+}
+
+export function getUserAccessRecord(userId: string): UserAccess {
+  const existing = mockDb.permissions.get(userId);
+  if (existing) {
+    return existing;
+  }
+  const user = mockDb.users.find((u) => u.id === userId);
+  const created: UserAccess = {
+    mode: user?.accessMode ?? 'SELECTED',
+    categoryIds: [],
+    lessonIds: [],
+    version: 1,
+  };
+  mockDb.permissions.set(userId, created);
+  return created;
+}
+
+export function isLessonPublishedAndReady(lesson: Lesson): boolean {
+  const category = mockDb.categories.find((c) => c.id === lesson.categoryId);
+  return Boolean(
+    category?.isPublished && lesson.isPublished && lesson.processingStatus === 'READY',
+  );
+}
+
+export function getAccessibleLessonsForUser(userId: string): Lesson[] {
+  const access = getUserAccessRecord(userId);
+  const publishedReadyLessons = mockDb.lessons.filter(isLessonPublishedAndReady);
+
+  if (access.mode === 'ALL') {
+    return publishedReadyLessons;
+  }
+
+  const categorySet = new Set(access.categoryIds);
+  const lessonSet = new Set(access.lessonIds);
+
+  return publishedReadyLessons.filter(
+    (lesson) => categorySet.has(lesson.categoryId) || lessonSet.has(lesson.id),
+  );
+}
+
+export function syncUserAccessCounts(userId: string): void {
+  const user = mockDb.users.find((u) => u.id === userId);
+  if (!user) return;
+
+  const access = getUserAccessRecord(userId);
+  user.accessMode = access.mode;
+
+  const accessibleLessons = getAccessibleLessonsForUser(userId);
+  const uniqueCategories = new Set(accessibleLessons.map((l) => l.categoryId));
+  user.assignedLessonsCount = accessibleLessons.length;
+  user.assignedCategoriesCount = uniqueCategories.size;
 }
 
 export function stripPassword(entry: MockUserEntry): UserRecord {
