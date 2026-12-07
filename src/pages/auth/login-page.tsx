@@ -1,8 +1,8 @@
 import { BookOpenCheck, ShieldCheck, Video } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { getHomeRouteForRole } from '@/app/router/route-guards';
-import { useAuth } from '@/features/authentication/model/auth-context';
+import { getHomeRouteForRole } from '@/app/router/role-home';
+import { useAuth } from '@/features/authentication/model/use-auth';
 import type { NormalizedLoginPayload } from '@/features/authentication/model/login-schema';
 import { LoginForm } from '@/features/authentication/ui/login-form';
 import { getErrorMessage } from '@/shared/api/errors';

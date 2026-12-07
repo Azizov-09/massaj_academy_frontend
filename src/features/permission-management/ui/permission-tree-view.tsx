@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronRight, Folder, Minus, Video } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { UserAccess } from '@/entities/permission/model/types';
 import { cn } from '@/shared/lib/cn';
 import { formatDuration } from '@/shared/lib/format';
@@ -105,11 +105,7 @@ export function PermissionTreeView({
     return ids;
   }, [filteredCategories, expandedCategoryIds, normalizedQuery]);
 
-  useEffect(() => {
-    if (!visibleNodeIds.includes(focusedId)) {
-      setFocusedId('global');
-    }
-  }, [visibleNodeIds, focusedId]);
+  const activeFocusedId = visibleNodeIds.includes(focusedId) ? focusedId : 'global';
 
   const moveFocusTo = (nodeId: string) => {
     setFocusedId(nodeId);
@@ -186,7 +182,7 @@ export function PermissionTreeView({
       {/* Root: Hammasini tanlash */}
       <div
         role="treeitem"
-        tabIndex={focusedId === 'global' ? 0 : -1}
+        tabIndex={activeFocusedId === 'global' ? 0 : -1}
         data-tree-id="global"
         aria-checked={globalState}
         aria-selected={globalState === true}
@@ -225,7 +221,7 @@ export function PermissionTreeView({
               <div
                 key={category.id}
                 role="treeitem"
-                tabIndex={focusedId === catNodeId ? 0 : -1}
+                tabIndex={activeFocusedId === catNodeId ? 0 : -1}
                 data-tree-id={catNodeId}
                 aria-expanded={isExpanded}
                 aria-checked={catState.checked}
@@ -314,7 +310,7 @@ export function PermissionTreeView({
                           <div
                             key={lesson.id}
                             role="treeitem"
-                            tabIndex={focusedId === lessonNodeId ? 0 : -1}
+                            tabIndex={activeFocusedId === lessonNodeId ? 0 : -1}
                             data-tree-id={lessonNodeId}
                             aria-checked={checked}
                             aria-selected={checked}

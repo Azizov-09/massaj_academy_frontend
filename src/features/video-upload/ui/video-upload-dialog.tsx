@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Category } from '@/entities/category/model/types';
 import type { Lesson } from '@/entities/lesson/model/types';
 import { toggleLessonPublishApi } from '@/features/lesson-management/api/lesson-api';
-import { useAuth } from '@/features/authentication/model/auth-context';
+import { useAuth } from '@/features/authentication/model/use-auth';
 import { getErrorMessage } from '@/shared/api/errors';
 import { queryKeys } from '@/shared/api/query-keys';
 import { cn } from '@/shared/lib/cn';

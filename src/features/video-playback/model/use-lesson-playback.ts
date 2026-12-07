@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
-import { useAuth } from '@/features/authentication/model/auth-context';
+import { useAuth } from '@/features/authentication/model/use-auth';
 import { getLessonForPlayerApi, saveLessonProgressApi } from '../api/playback-api';
 
 const PROGRESS_THROTTLE_MS = 5000;

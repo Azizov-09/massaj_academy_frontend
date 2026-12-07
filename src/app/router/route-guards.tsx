@@ -1,13 +1,10 @@
 import { type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import type { UserRole } from '@/entities/user/model/types';
-import { useAuth } from '@/features/authentication/model/auth-context';
+import { useAuth } from '@/features/authentication/model/use-auth';
 import { ROUTES } from '@/shared/constants/routes';
 import { BrandLogo, Skeleton } from '@/shared/ui';
-
-export function getHomeRouteForRole(role: UserRole): string {
-  return role === 'ADMIN' ? ROUTES.ADMIN_DASHBOARD : ROUTES.LEARNING_HOME;
-}
+import { getHomeRouteForRole } from './role-home';
 
 export function AuthBootstrapSplash() {
   return (

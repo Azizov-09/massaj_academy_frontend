@@ -24,4 +24,5 @@ export { Input, type InputProps } from './input';
 export { Label } from './label';
 export { Skeleton } from './skeleton';
 export { CardGridSkeleton, EmptyState, ErrorState } from './state-views';
-export { ToastProvider, useToast, type ToastVariant } from './toast-provider';
+export { ToastProvider } from './toast-provider';
+export { type ToastVariant, useToast } from './use-toast';

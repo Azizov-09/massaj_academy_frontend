@@ -80,8 +80,11 @@ export function ProtectedVideoPlayer({
     [clearRefreshTimer],
   );
 
-  const scheduleSessionRefresh = useCallback(
-    (session: PlaybackSession, signal: AbortSignal) => {
+  useEffect(() => {
+    const controller = new AbortController();
+    appliedResumeRef.current = false;
+
+    const scheduleSessionRefresh = (session: PlaybackSession) => {
       clearRefreshTimer();
       const expiresMs = new Date(session.expiresAt).getTime();
       const leadMs = Math.max(5_000, session.refreshBeforeSeconds * 1000);
@@ -89,18 +92,18 @@ export function ProtectedVideoPlayer({
 
       refreshTimerRef.current = setTimeout(() => {
         void (async () => {
-          if (signal.aborted) return;
+          if (controller.signal.aborted) return;
           try {
             const nextSession = await refreshPlaybackSessionApi(
               lessonId,
               session.sessionId,
-              signal,
+              controller.signal,
             );
-            if (signal.aborted) return;
+            if (controller.signal.aborted) return;
             sessionRef.current = nextSession;
-            scheduleSessionRefresh(nextSession, signal);
+            scheduleSessionRefresh(nextSession);
           } catch (err) {
-            if (signal.aborted) return;
+            if (controller.signal.aborted) return;
             if (err instanceof ApiError && err.status === 403) {
               stopPlaybackWithError(
                 err.message || 'Ushbu darslikka kirish ruxsatingiz bekor qilingan.',
@@ -112,13 +115,7 @@ export function ProtectedVideoPlayer({
           }
         })();
       }, delayMs);
-    },
-    [clearRefreshTimer, lessonId, stopPlaybackWithError],
-  );
-
-  useEffect(() => {
-    const controller = new AbortController();
-    appliedResumeRef.current = false;
+    };
 
     async function initSession() {
       setIsLoading(true);
@@ -146,7 +143,7 @@ export function ProtectedVideoPlayer({
             onFatalError: (msg) => stopPlaybackWithError(msg),
           },
         );
-        scheduleSessionRefresh(session, controller.signal);
+        scheduleSessionRefresh(session);
         setIsLoading(false);
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -163,7 +160,7 @@ export function ProtectedVideoPlayer({
       adapterRef.current?.cleanup();
       adapterRef.current = null;
     };
-  }, [lessonId, reloadKey, clearRefreshTimer, scheduleSessionRefresh, stopPlaybackWithError]);
+  }, [lessonId, reloadKey, clearRefreshTimer, stopPlaybackWithError]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {

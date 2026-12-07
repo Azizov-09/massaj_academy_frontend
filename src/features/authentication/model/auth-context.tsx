@@ -1,29 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import type { AuthUser } from '@/entities/user/model/types';
 import { configureHttpClientAuth } from '@/shared/api/http-client';
 import { clearAccessToken, getAccessToken, setAccessToken } from '@/shared/api/token-store';
 import { fetchCurrentUserApi, loginApi, logoutApi, refreshSessionApi } from '../api/auth-api';
 import type { NormalizedLoginPayload } from './login-schema';
-
-export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
-
-interface AuthContextValue {
-  status: AuthStatus;
-  user: AuthUser | null;
-  login: (payload: NormalizedLoginPayload) => Promise<AuthUser>;
-  logout: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
+import { AuthContext, type AuthContextValue, type AuthStatus } from './use-auth';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -125,12 +107,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth must be used inside AuthProvider');
-  }
-  return ctx;
 }

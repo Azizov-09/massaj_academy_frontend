@@ -1,6 +1,6 @@
 import { BookOpen, LogOut, User } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
-import { useAuth } from '@/features/authentication/model/auth-context';
+import { useAuth } from '@/features/authentication/model/use-auth';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/lib/cn';
 import { getInitials } from '@/shared/lib/format';

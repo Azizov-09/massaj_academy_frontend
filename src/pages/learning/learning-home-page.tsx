@@ -1,6 +1,6 @@
 import { ArrowRight, BookOpen, Clock, PlayCircle } from 'lucide-react';
 import { Link } from 'react-router';
-import { useAuth } from '@/features/authentication/model/auth-context';
+import { useAuth } from '@/features/authentication/model/use-auth';
 import { useLearningCategoriesQuery } from '@/features/learning-progress/model/use-learning';
 import { getErrorMessage } from '@/shared/api/errors';
 import { formatDuration } from '@/shared/lib/format';

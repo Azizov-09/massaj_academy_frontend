@@ -68,7 +68,8 @@ export default function AdminUserAccessPage() {
   const [conflictAccess, setConflictAccess] = useState<UserAccess | null>(null);
 
   const serverAccess = data?.access ?? null;
-  const tree = data?.tree ?? [];
+  const rawTree = data?.tree;
+  const tree = useMemo(() => rawTree ?? [], [rawTree]);
   const targetUser = data?.user ?? null;
 
   const activeAccess: UserAccess | null = useMemo(() => {

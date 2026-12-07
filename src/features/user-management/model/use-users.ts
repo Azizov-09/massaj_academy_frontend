@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UserStatus } from '@/entities/user/model/types';
-import { useAuth } from '@/features/authentication/model/auth-context';
+import { useAuth } from '@/features/authentication/model/use-auth';
 import { queryKeys } from '@/shared/api/query-keys';
 import {
   createUserApi,

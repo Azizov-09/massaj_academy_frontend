@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Lesson } from '@/entities/lesson/model/types';
-import { useAuth } from '@/features/authentication/model/auth-context';
+import { useAuth } from '@/features/authentication/model/use-auth';
 import { getErrorMessage } from '@/shared/api/errors';
 import { queryKeys } from '@/shared/api/query-keys';
 import {
