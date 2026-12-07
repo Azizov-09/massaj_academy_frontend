@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AdminLayout } from '@/app/layouts/admin-layout';
+import { LearningLayout } from '@/app/layouts/learning-layout';
 import { ROUTES } from '@/shared/constants/routes';
 import { AuthBootstrapSplash, PublicOnlyRoute, RequireAuth, RootRedirect } from './route-guards';
 
@@ -13,6 +14,8 @@ const AdminUserDetailPage = lazy(() => import('@/pages/admin/user-detail-page'))
 const AdminUserAccessPage = lazy(() => import('@/pages/admin/user-access-page'));
 const AdminSettingsPage = lazy(() => import('@/pages/admin/settings-page'));
 const LearningHomePage = lazy(() => import('@/pages/learning/learning-home-page'));
+const LearningCategoryPage = lazy(() => import('@/pages/learning/learning-category-page'));
+const UserProfilePage = lazy(() => import('@/pages/learning/user-profile-page'));
 const ForbiddenPage = lazy(() => import('@/pages/errors/forbidden-page'));
 const NotFoundPage = lazy(() => import('@/pages/errors/not-found-page'));
 
@@ -73,12 +76,24 @@ const router = createBrowserRouter([
     ],
   },
   {
-    path: ROUTES.LEARNING_HOME,
     element: <RequireAuth allowedRoles={['USER']} />,
     children: [
       {
-        index: true,
-        element: withSuspense(<LearningHomePage />),
+        element: <LearningLayout />,
+        children: [
+          {
+            path: ROUTES.LEARNING_HOME,
+            element: withSuspense(<LearningHomePage />),
+          },
+          {
+            path: ROUTES.LEARNING_CATEGORY,
+            element: withSuspense(<LearningCategoryPage />),
+          },
+          {
+            path: ROUTES.PROFILE,
+            element: withSuspense(<UserProfilePage />),
+          },
+        ],
       },
     ],
   },
