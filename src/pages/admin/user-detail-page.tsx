@@ -1,12 +1,18 @@
 import { ArrowLeft, BookPlus, Edit3, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { useUserAccessQuery } from '@/features/permission-management/model/use-permissions';
 import { useUserDetailQuery } from '@/features/user-management/model/use-users';
 import { EditUserDialog } from '@/features/user-management/ui/edit-user-dialog';
 import { ResetPasswordDialog } from '@/features/user-management/ui/reset-password-dialog';
 import { getErrorMessage } from '@/shared/api/errors';
 import { ROUTES } from '@/shared/constants/routes';
-import { formatUzDate, formatUzPhoneDisplay, getInitials } from '@/shared/lib/format';
+import {
+  formatUzDate,
+  formatUzDateTime,
+  formatUzPhoneDisplay,
+  getInitials,
+} from '@/shared/lib/format';
 import {
   Badge,
   Button,
@@ -21,6 +27,7 @@ import {
 export default function AdminUserDetailPage() {
   const { userId = '' } = useParams();
   const { data: user, isLoading, isError, error, refetch } = useUserDetailQuery(userId);
+  const { data: access } = useUserAccessQuery(userId);
   const [editOpen, setEditOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
 
@@ -38,6 +45,11 @@ export default function AdminUserDetailPage() {
   if (isError || !user) {
     return <ErrorState description={getErrorMessage(error)} onRetry={() => void refetch()} />;
   }
+
+  const statusLabel =
+    user.status === 'ACTIVE' ? 'Faol' : user.status === 'BLOCKED' ? 'Bloklangan' : 'Arxivlangan';
+  const statusVariant =
+    user.status === 'ACTIVE' ? 'success' : user.status === 'BLOCKED' ? 'danger' : 'secondary';
 
   return (
     <div className="space-y-6">
@@ -77,9 +89,7 @@ export default function AdminUserDetailPage() {
               <CardTitle>
                 {user.firstName} {user.lastName}
               </CardTitle>
-              <Badge variant={user.status === 'ACTIVE' ? 'success' : 'danger'}>
-                {user.status === 'ACTIVE' ? 'Faol' : 'Bloklangan'}
-              </Badge>
+              <Badge variant={statusVariant}>{statusLabel}</Badge>
             </div>
             <p className="font-mono text-sm text-text-secondary">
               {formatUzPhoneDisplay(user.phone)}
@@ -92,13 +102,15 @@ export default function AdminUserDetailPage() {
             <p className="mt-1 text-sm font-semibold text-text-primary">
               {user.accessMode === 'ALL'
                 ? 'Barcha darsliklar'
-                : `Tanlangan (${user.assignedLessonsCount} ta dars)`}
+                : access
+                  ? `Tanlangan (${access.categoryIds.length} bo‘lim, ${access.lessonIds.length} dars)`
+                  : 'Tanlangan darsliklar'}
             </p>
           </div>
           <div>
-            <p className="text-xs text-text-secondary">Biriktirilgan bo‘limlar</p>
+            <p className="text-xs text-text-secondary">Oxirgi kirish</p>
             <p className="mt-1 text-sm font-semibold text-text-primary">
-              {user.assignedCategoriesCount} ta bo‘lim
+              {user.lastLoginAt ? formatUzDateTime(user.lastLoginAt) : 'Hali kirmagan'}
             </p>
           </div>
           <div>

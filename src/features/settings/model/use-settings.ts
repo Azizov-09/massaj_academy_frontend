@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/features/authentication/model/use-auth';
+import { queryKeys } from '@/shared/api/query-keys';
 import {
   getAdminSettingsApi,
   updateAdminPasswordApi,
@@ -11,7 +12,7 @@ export function useAdminSettingsQuery() {
   const userId = user?.id ?? 'anonymous';
 
   return useQuery({
-    queryKey: ['admin', userId, 'settings'] as const,
+    queryKey: queryKeys.admin.settings(userId),
     queryFn: ({ signal }) => getAdminSettingsApi(signal),
     enabled: Boolean(user && user.role === 'ADMIN'),
   });
@@ -19,7 +20,7 @@ export function useAdminSettingsQuery() {
 
 export function useUpdateAdminPasswordMutation() {
   return useMutation({
-    mutationFn: (payload: { currentPassword: string; newPassword: string }) =>
+    mutationFn: (payload: { oldPassword: string; newPassword: string }) =>
       updateAdminPasswordApi(payload),
   });
 }
@@ -32,7 +33,7 @@ export function useUpdatePlatformSettingsMutation() {
   return useMutation({
     mutationFn: (payload: { platformName: string }) => updatePlatformSettingsApi(payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['admin', userId, 'settings'] });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.settings(userId) });
     },
   });
 }

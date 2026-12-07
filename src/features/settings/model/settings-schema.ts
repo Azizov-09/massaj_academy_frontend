@@ -5,7 +5,8 @@ export const adminPasswordChangeSchema = z
     currentPassword: z.string().min(1, 'Joriy parolni kiriting'),
     newPassword: z
       .string()
-      .min(8, 'Yangi parol kamida 8 ta belgidan iborat bo‘lishi kerak')
+      .min(12, 'Yangi parol kamida 12 ta belgidan iborat bo‘lishi kerak')
+      .max(128, 'Parol 128 ta belgidan oshmasligi kerak')
       .regex(/[A-Z]/, 'Parolda kamida bitta katta harf bo‘lishi kerak')
       .regex(/[a-z]/, 'Parolda kamida bitta kichik harf bo‘lishi kerak')
       .regex(/[0-9]/, 'Parolda kamida bitta raqam bo‘lishi kerak'),

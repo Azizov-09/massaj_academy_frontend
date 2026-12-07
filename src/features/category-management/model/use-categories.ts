@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { PublicationStatus } from '@/entities/category/model/types';
 import { useAuth } from '@/features/authentication/model/use-auth';
 import { queryKeys } from '@/shared/api/query-keys';
 import {
@@ -6,21 +7,25 @@ import {
   deleteCategoryApi,
   getCategoryDetailApi,
   listCategoriesApi,
+  reorderCategoriesApi,
   toggleCategoryPublishApi,
   updateCategoryApi,
   type CategoryMutationPayload,
 } from '../api/category-api';
 
-export function useCategoriesQuery(filters: {
-  search?: string;
-  status?: 'ALL' | 'PUBLISHED' | 'DRAFT';
-}) {
+export function useCategoriesQuery(filters?: { page?: number; limit?: number; search?: string }) {
   const { user } = useAuth();
   const userId = user?.id ?? 'anonymous';
 
+  const normalizedFilters = {
+    page: filters?.page ?? 1,
+    limit: filters?.limit ?? 50,
+    search: filters?.search?.trim() || undefined,
+  };
+
   return useQuery({
-    queryKey: queryKeys.admin.categories(userId, filters),
-    queryFn: ({ signal }) => listCategoriesApi(filters, signal),
+    queryKey: queryKeys.admin.categories(userId, normalizedFilters),
+    queryFn: ({ signal }) => listCategoriesApi(normalizedFilters, signal),
     enabled: Boolean(user && user.role === 'ADMIN'),
   });
 }
@@ -67,6 +72,7 @@ export function useUpdateCategoryMutation(categoryId: string) {
           queryKey: queryKeys.admin.categoryDetail(userId, categoryId),
         }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboard(userId) }),
+        queryClient.invalidateQueries({ queryKey: ['learning'] }),
       ]);
     },
   });
@@ -78,14 +84,31 @@ export function useToggleCategoryPublishMutation() {
   const userId = user?.id ?? 'anonymous';
 
   return useMutation({
-    mutationFn: ({ categoryId, isPublished }: { categoryId: string; isPublished: boolean }) =>
-      toggleCategoryPublishApi(categoryId, isPublished),
+    mutationFn: ({ categoryId, status }: { categoryId: string; status: PublicationStatus }) =>
+      toggleCategoryPublishApi(categoryId, status),
     onSuccess: async (_data, vars) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin', userId, 'categories'] }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.admin.categoryDetail(userId, vars.categoryId),
         }),
+        queryClient.invalidateQueries({ queryKey: ['learning'] }),
+      ]);
+    },
+  });
+}
+
+export function useReorderCategoriesMutation() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const userId = user?.id ?? 'anonymous';
+
+  return useMutation({
+    mutationFn: (ids: string[]) => reorderCategoriesApi(ids),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin', userId, 'categories'] }),
+        queryClient.invalidateQueries({ queryKey: ['learning'] }),
       ]);
     },
   });
@@ -102,6 +125,7 @@ export function useDeleteCategoryMutation() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin', userId, 'categories'] }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboard(userId) }),
+        queryClient.invalidateQueries({ queryKey: ['learning'] }),
       ]);
     },
   });

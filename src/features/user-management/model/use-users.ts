@@ -19,9 +19,15 @@ export function useUsersQuery(params: ListUsersParams) {
   const { user } = useAuth();
   const userId = user?.id ?? 'anonymous';
 
+  const normalizedParams = {
+    page: params.page ?? 1,
+    limit: params.limit ?? 8,
+    search: params.search?.trim() || undefined,
+  };
+
   return useQuery({
-    queryKey: queryKeys.admin.users(userId, params),
-    queryFn: ({ signal }) => listUsersApi(params, signal),
+    queryKey: queryKeys.admin.users(userId, normalizedParams),
+    queryFn: ({ signal }) => listUsersApi(normalizedParams, signal),
     enabled: Boolean(user && user.role === 'ADMIN'),
   });
 }
@@ -106,9 +112,12 @@ export function useDeleteUserMutation() {
 
   return useMutation({
     mutationFn: (targetUserId: string) => deleteUserApi(targetUserId),
-    onSuccess: async () => {
+    onSuccess: async (_data, targetUserId) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin', userId, 'users'] }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.admin.userDetail(userId, targetUserId),
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboard(userId) }),
       ]);
     },

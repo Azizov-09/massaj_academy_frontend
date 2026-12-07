@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+export const COVER_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type CoverImageMimeType = (typeof COVER_IMAGE_MIME_TYPES)[number];
+export const MAX_COVER_SIZE_BYTES = 10 * 1024 * 1024;
+
 export const categoryFormSchema = z.object({
   title: z
     .string()
@@ -12,15 +16,10 @@ export const categoryFormSchema = z.object({
     .max(500, 'Izoh 500 ta belgidan oshmasligi kerak')
     .optional()
     .or(z.literal('')),
-  coverImageUrl: z
-    .string()
-    .trim()
-    .refine(
-      (value) => value === '' || /^https?:\/\/.+/.test(value),
-      'To‘g‘ri rasm havolasini kiriting (http:// yoki https://)',
-    )
-    .optional()
-    .or(z.literal('')),
 });
 
 export type CategoryFormValues = z.infer<typeof categoryFormSchema>;
+
+export function isSupportedCoverMimeType(type: string): type is CoverImageMimeType {
+  return (COVER_IMAGE_MIME_TYPES as readonly string[]).includes(type);
+}

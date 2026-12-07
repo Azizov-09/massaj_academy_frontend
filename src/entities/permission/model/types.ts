@@ -1,8 +1,8 @@
 export type AccessMode = 'ALL' | 'SELECTED';
 
 export interface UserAccess {
-  mode: AccessMode;
+  accessMode: AccessMode;
+  version: number;
   categoryIds: string[];
   lessonIds: string[];
-  version: number;
 }

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Lesson } from '@/entities/lesson/model/types';
+import type { Lesson } from '@/mocks/legacy-types';
+import { toLesson } from '@/mocks/contract-models';
 import {
   moveLessonByStep,
   reorderLessonList,
 } from '@/features/lesson-management/model/reorder-utils';
 
-const sampleLessons: Lesson[] = [
+const fixtures: Lesson[] = [
   {
     id: 'l-1',
     categoryId: 'cat-1',
@@ -49,6 +50,7 @@ const sampleLessons: Lesson[] = [
     updatedAt: '2026-01-01T00:00:00Z',
   },
 ];
+const sampleLessons = fixtures.map(toLesson);
 
 describe('Lesson reorder utilities', () => {
   it('reorders lessons by drag indices and updates sortOrder sequentially', () => {

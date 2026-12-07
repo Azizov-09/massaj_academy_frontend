@@ -1,5 +1,5 @@
 import { delay, http, HttpResponse } from 'msw';
-import type { UserAccess } from '@/entities/permission/model/types';
+import type { UserAccess } from '@/mocks/legacy-types';
 import {
   authenticateRequest,
   getUserAccessRecord,

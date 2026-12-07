@@ -1,8 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import type { Lesson } from '@/entities/lesson/model/types';
+import type { PublicationStatus } from '@/entities/category/model/types';
+import type { AdminLesson } from '@/entities/lesson/model/types';
+import { formatBytes, formatDuration } from '@/shared/lib/format';
 import {
+  Badge,
   Button,
   ConfirmDialog,
   Dialog,
@@ -19,14 +22,12 @@ import { lessonFormSchema, type LessonFormValues } from '../model/lesson-schema'
 interface LessonFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  initialLesson?: Lesson | null;
+  initialLesson?: AdminLesson | null;
   isPending?: boolean;
   onSubmitValues: (values: {
     title: string;
     description: string | null;
-    durationSeconds: number;
-    thumbnailUrl: string | null;
-    isPublished: boolean;
+    status: PublicationStatus;
   }) => Promise<void> | void;
 }
 
@@ -36,28 +37,24 @@ function LessonFormBody({
   onClose,
   onSubmitValues,
 }: {
-  initialLesson: Lesson | null;
+  initialLesson: AdminLesson | null;
   isPending: boolean;
   onClose: () => void;
   onSubmitValues: LessonFormDialogProps['onSubmitValues'];
 }) {
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
-  const canPublish = !initialLesson || initialLesson.processingStatus === 'READY';
+  const canPublish = !initialLesson || initialLesson.mediaAsset.processingStatus === 'READY';
 
   const {
     register,
     handleSubmit,
     formState: { errors, isDirty },
-  } = useForm({
+  } = useForm<LessonFormValues>({
     resolver: zodResolver(lessonFormSchema),
     defaultValues: {
       title: initialLesson?.title ?? '',
       description: initialLesson?.description ?? '',
-      durationMinutes: initialLesson
-        ? Math.max(1, Math.round(initialLesson.durationSeconds / 60))
-        : 10,
-      thumbnailUrl: initialLesson?.thumbnailUrl ?? '',
-      isPublished: initialLesson?.isPublished ?? false,
+      isPublished: initialLesson?.status === 'PUBLISHED',
     },
   });
 
@@ -74,22 +71,17 @@ function LessonFormBody({
     await onSubmitValues({
       title: values.title.trim(),
       description: values.description?.trim() ? values.description.trim() : null,
-      durationSeconds: Math.round(values.durationMinutes * 60),
-      thumbnailUrl: values.thumbnailUrl?.trim() ? values.thumbnailUrl.trim() : null,
-      isPublished: canPublish ? values.isPublished : false,
+      status: canPublish && values.isPublished ? 'PUBLISHED' : 'DRAFT',
     });
   };
-
-  const isEditing = Boolean(initialLesson);
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>
-          {isEditing ? 'Videodarsni tahrirlash' : 'Yangi videodars qo‘shish'}
-        </DialogTitle>
+        <DialogTitle>Videodarsni tahrirlash</DialogTitle>
         <DialogDescription>
-          Dars nomi, izohi va davomiyligini kiriting. To‘liq fayl yuklash keyingi bosqichda ulanadi.
+          Dars nomi, izohi va nashr holatini yangilang. Videoni almashtirish uchun kartochkadagi
+          &laquo;Videoni almashtirish&raquo; tugmasidan foydalaning.
         </DialogDescription>
       </DialogHeader>
 
@@ -121,36 +113,16 @@ function LessonFormBody({
           ) : null}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="lesson-duration">Davomiyligi (daqiqa) *</Label>
-            <Input
-              id="lesson-duration"
-              type="number"
-              min={1}
-              max={300}
-              hasError={Boolean(errors.durationMinutes)}
-              {...register('durationMinutes')}
-            />
-            {errors.durationMinutes ? (
-              <p className="text-xs font-medium text-danger">{errors.durationMinutes.message}</p>
-            ) : null}
+        {initialLesson ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Badge variant="outline">
+              Davomiyligi: {formatDuration(initialLesson.mediaAsset.durationSeconds ?? 0)}
+            </Badge>
+            <Badge variant="outline">
+              Hajmi: {formatBytes(Number(initialLesson.mediaAsset.sizeBytes) || 0)}
+            </Badge>
           </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="lesson-thumbnail">Thumbnail havolasi (ixtiyoriy)</Label>
-            <Input
-              id="lesson-thumbnail"
-              type="url"
-              placeholder="https://example.com/thumb.jpg"
-              hasError={Boolean(errors.thumbnailUrl)}
-              {...register('thumbnailUrl')}
-            />
-            {errors.thumbnailUrl ? (
-              <p className="text-xs font-medium text-danger">{errors.thumbnailUrl.message}</p>
-            ) : null}
-          </div>
-        </div>
+        ) : null}
 
         <label className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-control)] border border-border bg-surface-muted p-3">
           <input

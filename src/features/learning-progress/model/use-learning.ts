@@ -1,18 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
+import { fetchCurrentUserApi } from '@/features/authentication/api/auth-api';
 import { useAuth } from '@/features/authentication/model/use-auth';
-import {
-  getLearningCategoriesApi,
-  getLearningCategoryDetailApi,
-  getLearningProfileApi,
-} from '../api/learning-api';
+import { queryKeys } from '@/shared/api/query-keys';
+import { getLearningCategoriesApi, getLearningCategoryDetailApi } from '../api/learning-api';
 
-export function useLearningCategoriesQuery() {
+export function useLearningCategoriesQuery(filters?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+}) {
   const { user } = useAuth();
   const userId = user?.id ?? 'anonymous';
 
+  const normalized = {
+    page: filters?.page ?? 1,
+    limit: filters?.limit ?? 50,
+    search: filters?.search?.trim() || undefined,
+  };
+
   return useQuery({
-    queryKey: ['learning', userId, 'categories'] as const,
-    queryFn: ({ signal }) => getLearningCategoriesApi(signal),
+    queryKey: queryKeys.learning.categories(userId, normalized),
+    queryFn: ({ signal }) => getLearningCategoriesApi(normalized, signal),
     enabled: Boolean(user && user.role === 'USER'),
   });
 }
@@ -22,7 +30,7 @@ export function useLearningCategoryDetailQuery(categoryId: string) {
   const userId = user?.id ?? 'anonymous';
 
   return useQuery({
-    queryKey: ['learning', userId, 'category', categoryId] as const,
+    queryKey: queryKeys.learning.category(userId, categoryId),
     queryFn: ({ signal }) => getLearningCategoryDetailApi(categoryId, signal),
     enabled: Boolean(user && user.role === 'USER' && categoryId),
     retry: false,
@@ -35,7 +43,7 @@ export function useLearningProfileQuery() {
 
   return useQuery({
     queryKey: ['learning', userId, 'profile'] as const,
-    queryFn: ({ signal }) => getLearningProfileApi(signal),
+    queryFn: ({ signal }) => fetchCurrentUserApi(signal),
     enabled: Boolean(user && user.role === 'USER'),
   });
 }

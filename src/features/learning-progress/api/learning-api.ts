@@ -1,21 +1,10 @@
-import type { UserStatus } from '@/entities/user/model/types';
-import { httpClient } from '@/shared/api/http-client';
-
-export interface LearningCategorySummary {
-  id: string;
-  title: string;
-  description: string | null;
-  coverImageUrl: string | null;
-  accessibleLessonsCount: number;
-  completedLessonsCount: number;
-  totalDurationSeconds: number;
-  progressPercent: number;
-}
+import type { Category } from '@/entities/category/model/types';
+import { httpClient, type PaginationMeta } from '@/shared/api/http-client';
 
 export interface LearningLessonProgress {
-  positionSeconds: number;
-  durationSeconds: number;
-  completed: boolean;
+  watchedSeconds: number;
+  completedAt: string | null;
+  updatedAt: string;
 }
 
 export interface LearningLessonItem {
@@ -23,50 +12,67 @@ export interface LearningLessonItem {
   categoryId: string;
   title: string;
   description: string | null;
-  durationSeconds: number;
-  thumbnailUrl: string | null;
   sortOrder: number;
-  progress: LearningLessonProgress | null;
+  mediaAsset: {
+    durationSeconds: number | null;
+  };
+}
+
+export interface LearningLessonDetail extends LearningLessonItem {
+  progress: LearningLessonProgress[];
+}
+
+export interface LearningCategoriesResponse {
+  items: Category[];
+  meta: PaginationMeta;
 }
 
 export interface LearningCategoryDetailResponse {
-  category: {
-    id: string;
-    title: string;
-    description: string | null;
-    accessibleLessonsCount: number;
-    totalDurationSeconds: number;
-  };
+  category: Category;
   lessons: LearningLessonItem[];
-}
-
-export interface UserReadOnlyProfile {
-  id: string;
-  firstName: string;
-  lastName: string;
-  phone: string;
-  status: UserStatus;
-  assignedLessonsCount: number;
-  assignedCategoriesCount: number;
+  meta: PaginationMeta;
 }
 
 export async function getLearningCategoriesApi(
+  params?: { page?: number; limit?: number; search?: string },
   signal?: AbortSignal,
-): Promise<{ items: LearningCategorySummary[] }> {
-  return httpClient.get<{ items: LearningCategorySummary[] }>('/learning/categories', { signal });
+): Promise<LearningCategoriesResponse> {
+  const envelope = await httpClient.getEnvelope<Category[], PaginationMeta>(
+    '/learning/categories',
+    {
+      query: {
+        page: params?.page,
+        limit: params?.limit,
+        search: params?.search?.trim() ? params.search.trim() : undefined,
+      },
+      signal,
+    },
+  );
+
+  return {
+    items: envelope.data,
+    meta: envelope.meta,
+  };
 }
 
 export async function getLearningCategoryDetailApi(
   categoryId: string,
   signal?: AbortSignal,
 ): Promise<LearningCategoryDetailResponse> {
-  return httpClient.get<LearningCategoryDetailResponse>(`/learning/categories/${categoryId}`, {
-    signal,
-  });
-}
+  const [category, lessonsEnvelope] = await Promise.all([
+    httpClient.get<Category>(`/learning/categories/${categoryId}`, { signal }),
+    httpClient.getEnvelope<LearningLessonItem[], PaginationMeta>(
+      `/learning/categories/${categoryId}/lessons`,
+      {
+        query: { page: 1, limit: 100 },
+        signal,
+      },
+    ),
+  ]);
 
-export async function getLearningProfileApi(
-  signal?: AbortSignal,
-): Promise<{ profile: UserReadOnlyProfile }> {
-  return httpClient.get<{ profile: UserReadOnlyProfile }>('/learning/profile', { signal });
+  return {
+    category,
+    lessons: [...lessonsEnvelope.data].sort((a, b) => a.sortOrder - b.sortOrder),
+    meta: lessonsEnvelope.meta,
+  };
 }

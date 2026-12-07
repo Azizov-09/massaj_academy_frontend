@@ -1,10 +1,12 @@
+export type PublicationStatus = 'DRAFT' | 'PUBLISHED';
+
 export interface Category {
   id: string;
   title: string;
   description: string | null;
-  coverImageUrl: string | null;
-  isPublished: boolean;
-  lessonsCount: number;
+  coverAssetId: string | null;
+  sortOrder: number;
+  status: PublicationStatus;
   createdAt: string;
   updatedAt: string;
 }

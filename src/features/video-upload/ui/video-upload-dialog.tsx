@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,11 +11,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Category } from '@/entities/category/model/types';
-import type { Lesson } from '@/entities/lesson/model/types';
-import { toggleLessonPublishApi } from '@/features/lesson-management/api/lesson-api';
+import type { AdminLesson } from '@/entities/lesson/model/types';
 import { useAuth } from '@/features/authentication/model/use-auth';
+import { toggleLessonPublishApi } from '@/features/lesson-management/api/lesson-api';
 import { getErrorMessage } from '@/shared/api/errors';
-import { queryKeys } from '@/shared/api/query-keys';
 import { cn } from '@/shared/lib/cn';
 import { formatBytes, formatDuration } from '@/shared/lib/format';
 import {
@@ -31,7 +31,6 @@ import {
   Label,
   useToast,
 } from '@/shared/ui';
-import { useQueryClient } from '@tanstack/react-query';
 import {
   DEFAULT_VIDEO_UPLOAD_CONFIG,
   validateVideoFile,
@@ -45,7 +44,7 @@ interface VideoUploadDialogProps {
   categories: Category[];
   defaultCategoryId: string;
   nextSortOrder: number;
-  replaceLesson?: Lesson | null;
+  replaceLesson?: AdminLesson | null;
   config?: VideoUploadConfig;
 }
 
@@ -70,7 +69,7 @@ function VideoUploadDialogBody({
   categories: Category[];
   defaultCategoryId: string;
   nextSortOrder: number;
-  replaceLesson: Lesson | null;
+  replaceLesson: AdminLesson | null;
   config: VideoUploadConfig;
   onClose: () => void;
 }) {
@@ -95,14 +94,14 @@ function VideoUploadDialogBody({
   const [description, setDescription] = useState(replaceLesson?.description ?? '');
   const [categoryId, setCategoryId] = useState(replaceLesson?.categoryId ?? defaultCategoryId);
   const [sortOrder, setSortOrder] = useState(replaceLesson?.sortOrder ?? nextSortOrder);
-  const [publishAfterReady, setPublishAfterReady] = useState(replaceLesson?.isPublished ?? false);
+  const [isPublishedState, setIsPublishedState] = useState(replaceLesson?.status === 'PUBLISHED');
   const [publishing, setPublishing] = useState(false);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [detectedDuration, setDetectedDuration] = useState<number>(
-    replaceLesson?.durationSeconds ?? 180,
+    replaceLesson?.mediaAsset.durationSeconds ?? 0,
   );
   const [isDragging, setIsDragging] = useState(false);
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
@@ -169,10 +168,8 @@ function VideoUploadDialogBody({
       categoryId,
       title: title.trim() || replaceLesson?.title || selectedFile.name,
       description: description.trim() ? description.trim() : null,
-      sortOrder: Math.max(1, Number(sortOrder) || 1),
-      isPublished: false,
+      sortOrder: Math.max(0, Number(sortOrder) || 0),
       file: selectedFile,
-      durationSeconds: Math.max(1, Math.round(detectedDuration)),
       replaceLessonId: replaceLesson?.id,
     });
   };
@@ -181,14 +178,18 @@ function VideoUploadDialogBody({
     const target = uploadedLesson;
     if (!target || stage !== 'READY') return;
 
+    const nextStatus = isPublishedState ? 'DRAFT' : 'PUBLISHED';
     setPublishing(true);
     try {
-      await toggleLessonPublishApi(target.id, !publishAfterReady);
-      const nextPublished = !publishAfterReady;
-      setPublishAfterReady(nextPublished);
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.admin.categoryDetail(userId, target.categoryId),
-      });
+      const updated = await toggleLessonPublishApi(target.id, nextStatus);
+      const nextPublished = updated.status === 'PUBLISHED';
+      setIsPublishedState(nextPublished);
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['admin', userId, 'categories', target.categoryId, 'lessons'],
+        }),
+        queryClient.invalidateQueries({ queryKey: ['learning'] }),
+      ]);
       toast.success(
         nextPublished ? 'Videodars nashr qilindi' : 'Videodars qoralamaga olindi',
         target.title,
@@ -265,17 +266,16 @@ function VideoUploadDialogBody({
                 <Input
                   id="upload-sort-order"
                   type="number"
-                  min={1}
+                  min={0}
                   value={sortOrder}
                   disabled={isBusy || stage === 'READY'}
-                  onChange={(e) => setSortOrder(Math.max(1, Number(e.target.value) || 1))}
+                  onChange={(e) => setSortOrder(Math.max(0, Number(e.target.value) || 0))}
                 />
               </div>
             </div>
           </>
         ) : null}
 
-        {/* Drag-and-drop & File Picker */}
         <div className="space-y-2">
           <Label>Video fayli ({config.acceptedExtensions.join(', ')}) *</Label>
           <input
@@ -322,7 +322,7 @@ function VideoUploadDialogBody({
                 Video faylini shu yerga tashlang yoki tanlang
               </p>
               <p className="mt-1 text-xs text-text-secondary">
-                Qo‘llab-quvvatlanadigan formatlar: MP4, WebM
+                Qo‘llab-quvvatlanadigan formatlar: MP4, MOV, WebM, MKV
               </p>
               <Button
                 type="button"
@@ -365,8 +365,10 @@ function VideoUploadDialogBody({
                       {selectedFile.name}
                     </p>
                     <p className="text-xs text-text-secondary">
-                      {formatBytes(selectedFile.size)} • Davomiyligi:{' '}
-                      {formatDuration(detectedDuration)}
+                      {formatBytes(selectedFile.size)}
+                      {detectedDuration > 0
+                        ? ` • Davomiyligi: ${formatDuration(detectedDuration)}`
+                        : ''}
                     </p>
                   </div>
                 </div>
@@ -389,7 +391,6 @@ function VideoUploadDialogBody({
           {fileError ? <p className="text-xs font-medium text-danger">{fileError}</p> : null}
         </div>
 
-        {/* Upload & Processing Status Panels */}
         {stage !== 'IDLE' ? (
           <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -409,7 +410,6 @@ function VideoUploadDialogBody({
               </Badge>
             </div>
 
-            {/* 1. File Upload Progress */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-text-secondary">1. Faylni serverga yuklash</span>
@@ -439,7 +439,6 @@ function VideoUploadDialogBody({
               ) : null}
             </div>
 
-            {/* 2. Server Processing Status */}
             <div className="space-y-1.5 border-t border-border pt-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 font-medium text-text-secondary">
@@ -491,7 +490,6 @@ function VideoUploadDialogBody({
           </div>
         ) : null}
 
-        {/* Publish control — strictly disabled until READY */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-border bg-surface-muted p-3">
           <div className="space-y-0.5">
             <p className="text-xs font-semibold text-text-primary">Nashr holati</p>
@@ -504,12 +502,12 @@ function VideoUploadDialogBody({
           <Button
             type="button"
             size="sm"
-            variant={publishAfterReady ? 'outline' : 'secondary'}
+            variant={isPublishedState ? 'outline' : 'secondary'}
             disabled={stage !== 'READY' || publishing}
             isLoading={publishing}
             onClick={() => void handlePublishReadyLesson()}
           >
-            {publishAfterReady ? 'Nashrdan olish' : 'Nashr qilish'}
+            {isPublishedState ? 'Nashrdan olish' : 'Nashr qilish'}
           </Button>
         </div>
 

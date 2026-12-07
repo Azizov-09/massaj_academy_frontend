@@ -1,16 +1,31 @@
-export type VideoProcessingStatus = 'READY' | 'PROCESSING' | 'FAILED';
+import type { PublicationStatus } from '@/entities/category/model/types';
 
-export interface Lesson {
+export type VideoProcessingStatus = 'UPLOADING' | 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED';
+
+export interface MediaAsset {
+  id: string;
+  kind: 'VIDEO' | 'COVER';
+  originalFileName: string;
+  mimeType: string;
+  sizeBytes: string;
+  durationSeconds: number | null;
+  processingStatus: VideoProcessingStatus;
+  processingProgress: number;
+  processingError: string | null;
+  createdAt: string;
+}
+
+export interface AdminLesson {
   id: string;
   categoryId: string;
   title: string;
   description: string | null;
-  durationSeconds: number;
-  thumbnailUrl: string | null;
-  isPublished: boolean;
-  processingStatus: VideoProcessingStatus;
   sortOrder: number;
-  sizeBytes: number;
+  status: PublicationStatus;
   createdAt: string;
   updatedAt: string;
+  mediaAsset: MediaAsset;
+  pendingMediaAsset: MediaAsset | null;
 }
+
+export type Lesson = AdminLesson;

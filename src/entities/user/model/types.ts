@@ -1,5 +1,5 @@
 export type UserRole = 'ADMIN' | 'USER';
-export type UserStatus = 'ACTIVE' | 'BLOCKED';
+export type UserStatus = 'ACTIVE' | 'BLOCKED' | 'ARCHIVED';
 export type AccessMode = 'ALL' | 'SELECTED';
 
 export interface AuthUser {
@@ -10,13 +10,13 @@ export interface AuthUser {
   role: UserRole;
   status: UserStatus;
   accessMode: AccessMode;
+  accessVersion: number;
+  lastLoginAt: string | null;
   createdAt: string;
+  updatedAt: string;
 }
 
-export interface UserRecord extends AuthUser {
-  assignedCategoriesCount: number;
-  assignedLessonsCount: number;
-}
+export type UserRecord = AuthUser;
 
 export interface PaginatedMeta {
   page: number;

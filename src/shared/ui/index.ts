@@ -1,3 +1,4 @@
+export { AuthenticatedImage } from './authenticated-image';
 export { Badge, type BadgeProps } from './badge';
 export { BrandLogo } from './brand-logo';
 export { Button, type ButtonProps } from './button';

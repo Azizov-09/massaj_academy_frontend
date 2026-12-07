@@ -11,7 +11,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { Category } from '@/entities/category/model/types';
 import {
@@ -21,11 +21,15 @@ import {
   useToggleCategoryPublishMutation,
   useUpdateCategoryMutation,
 } from '@/features/category-management/model/use-categories';
-import { CategoryFormDialog } from '@/features/category-management/ui/category-form-dialog';
+import {
+  CategoryFormDialog,
+  type CategoryFormSubmitValues,
+} from '@/features/category-management/ui/category-form-dialog';
 import { getErrorMessage } from '@/shared/api/errors';
 import { useDebounce } from '@/shared/hooks/use-debounce';
 import { cn } from '@/shared/lib/cn';
 import {
+  AuthenticatedImage,
   Badge,
   Button,
   Card,
@@ -69,7 +73,7 @@ export default function AdminCategoriesPage() {
 
   const { data, isLoading, isError, error, refetch } = useCategoriesQuery({
     search: debouncedSearch,
-    status: statusFilter,
+    limit: 50,
   });
 
   const createMutation = useCreateCategoryMutation();
@@ -77,13 +81,9 @@ export default function AdminCategoriesPage() {
   const togglePublishMutation = useToggleCategoryPublishMutation();
   const deleteMutation = useDeleteCategoryMutation();
 
-  const handleCreate = async (values: {
-    title: string;
-    description: string | null;
-    coverImageUrl: string | null;
-  }) => {
+  const handleCreate = async (values: CategoryFormSubmitValues) => {
     try {
-      await createMutation.mutateAsync({ ...values, isPublished: false });
+      await createMutation.mutateAsync({ ...values, status: 'DRAFT' });
       toast.success('Bo‘lim yaratildi', `${values.title} bo‘limi muvaffaqiyatli qo‘shildi.`);
       setCreateOpen(false);
     } catch (err) {
@@ -91,11 +91,7 @@ export default function AdminCategoriesPage() {
     }
   };
 
-  const handleUpdate = async (values: {
-    title: string;
-    description: string | null;
-    coverImageUrl: string | null;
-  }) => {
+  const handleUpdate = async (values: CategoryFormSubmitValues) => {
     if (!editingCategory) return;
     try {
       await updateMutation.mutateAsync(values);
@@ -107,13 +103,14 @@ export default function AdminCategoriesPage() {
   };
 
   const handleTogglePublish = async (category: Category) => {
+    const nextStatus = category.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
     try {
       const updated = await togglePublishMutation.mutateAsync({
         categoryId: category.id,
-        isPublished: !category.isPublished,
+        status: nextStatus,
       });
       toast.success(
-        updated.isPublished ? 'Bo‘lim nashr qilindi' : 'Bo‘lim qoralamaga qaytarildi',
+        updated.status === 'PUBLISHED' ? 'Bo‘lim nashr qilindi' : 'Bo‘lim qoralamaga qaytarildi',
         updated.title,
       );
     } catch (err) {
@@ -132,11 +129,14 @@ export default function AdminCategoriesPage() {
     }
   };
 
-  const categories = data?.items ?? [];
+  const categories = useMemo(() => {
+    const items = data?.items ?? [];
+    if (statusFilter === 'ALL') return items;
+    return items.filter((item) => item.status === statusFilter);
+  }, [data?.items, statusFilter]);
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-text-primary">Darsliklar</h2>
@@ -150,7 +150,6 @@ export default function AdminCategoriesPage() {
         </Button>
       </div>
 
-      {/* Filters & View Switcher */}
       <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-sm">
           <Search
@@ -225,7 +224,6 @@ export default function AdminCategoriesPage() {
         </div>
       </div>
 
-      {/* Content */}
       {isLoading ? (
         <CardGridSkeleton count={4} />
       ) : isError ? (
@@ -247,159 +245,178 @@ export default function AdminCategoriesPage() {
         />
       ) : viewMode === 'grid' ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category) => (
-            <Card key={category.id} className="flex flex-col overflow-hidden">
-              <div className="relative h-36 bg-primary-light/60">
-                {category.coverImageUrl ? (
-                  <img
-                    src={category.coverImageUrl}
+          {categories.map((category) => {
+            const isPublished = category.status === 'PUBLISHED';
+            return (
+              <Card key={category.id} className="flex flex-col overflow-hidden">
+                <div className="relative h-36 bg-primary-light/60">
+                  <AuthenticatedImage
+                    apiPath={
+                      category.coverAssetId ? `/learning/categories/${category.id}/cover` : null
+                    }
                     alt={category.title}
-                    loading="lazy"
                     className="h-full w-full object-cover"
+                    fallback={
+                      <div className="flex h-full w-full items-center justify-center">
+                        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface text-primary-text shadow-xs">
+                          <BookOpen className="h-7 w-7" aria-hidden="true" />
+                        </div>
+                      </div>
+                    }
                   />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface text-primary-text shadow-xs">
-                      <BookOpen className="h-7 w-7" aria-hidden="true" />
-                    </div>
+
+                  <div className="absolute top-3 left-3">
+                    <Badge variant={isPublished ? 'success' : 'secondary'}>
+                      {isPublished ? 'Nashr qilingan' : 'Qoralama'}
+                    </Badge>
                   </div>
-                )}
 
-                <div className="absolute top-3 left-3">
-                  <Badge variant={category.isPublished ? 'success' : 'secondary'}>
-                    {category.isPublished ? 'Nashr qilingan' : 'Qoralama'}
-                  </Badge>
+                  <div className="absolute top-2.5 right-2.5">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          aria-label={`${category.title} amallari`}
+                          className="h-8 w-8 bg-surface/95"
+                        >
+                          <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setEditingCategory(category)}>
+                          <Edit3 className="h-4 w-4" aria-hidden="true" />
+                          Tahrirlash
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void handleTogglePublish(category)}>
+                          {isPublished ? (
+                            <>
+                              <EyeOff className="h-4 w-4" aria-hidden="true" />
+                              Nashrdan olish
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="h-4 w-4" aria-hidden="true" />
+                              Nashr qilish
+                            </>
+                          )}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          destructive
+                          onSelect={() => setDeletingCategory(category)}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          O‘chirish
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </div>
 
-                <div className="absolute top-2.5 right-2.5">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        aria-label={`${category.title} amallari`}
-                        className="h-8 w-8 bg-surface/95"
-                      >
-                        <MoreVertical className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => setEditingCategory(category)}>
-                        <Edit3 className="h-4 w-4" aria-hidden="true" />
-                        Tahrirlash
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => void handleTogglePublish(category)}>
-                        {category.isPublished ? (
-                          <>
-                            <EyeOff className="h-4 w-4" aria-hidden="true" />
-                            Nashrdan olish
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="h-4 w-4" aria-hidden="true" />
-                            Nashr qilish
-                          </>
-                        )}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem destructive onSelect={() => setDeletingCategory(category)}>
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        O‘chirish
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </div>
+                <CardContent className="flex flex-1 flex-col justify-between gap-4 pt-5">
+                  <div className="space-y-1.5">
+                    <h3 className="text-base font-bold text-text-primary">{category.title}</h3>
+                    <p className="line-clamp-2 text-xs leading-relaxed text-text-secondary">
+                      {category.description ?? 'Bo‘lim uchun izoh kiritilmagan.'}
+                    </p>
+                  </div>
 
-              <CardContent className="flex flex-1 flex-col justify-between gap-4 pt-5">
-                <div className="space-y-1.5">
-                  <h3 className="text-base font-bold text-text-primary">{category.title}</h3>
-                  <p className="line-clamp-2 text-xs leading-relaxed text-text-secondary">
-                    {category.description ?? 'Bo‘lim uchun izoh kiritilmagan.'}
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-border pt-3">
-                  <span className="text-xs font-medium text-text-secondary">
-                    {category.lessonsCount} ta videodars
-                  </span>
-                  <Button asChild size="sm" variant="secondary">
-                    <Link to={`/admin/categories/${category.id}`}>
-                      Bo‘limga kirish
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                  <div className="flex items-center justify-between border-t border-border pt-3">
+                    <span className="text-xs font-medium text-text-secondary">
+                      #{category.sortOrder + 1} bo‘lim
+                    </span>
+                    <Button asChild size="sm" variant="secondary">
+                      <Link to={`/admin/categories/${category.id}`}>
+                        Bo‘limga kirish
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       ) : (
         <div className="space-y-3">
-          {categories.map((category) => (
-            <Card key={category.id}>
-              <CardContent className="flex flex-col gap-4 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-start gap-4">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-primary-light text-primary-text">
-                    <BookOpen className="h-6 w-6" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-bold text-text-primary">{category.title}</h3>
-                      <Badge variant={category.isPublished ? 'success' : 'secondary'}>
-                        {category.isPublished ? 'Nashr qilingan' : 'Qoralama'}
-                      </Badge>
+          {categories.map((category) => {
+            const isPublished = category.status === 'PUBLISHED';
+            return (
+              <Card key={category.id}>
+                <CardContent className="flex flex-col gap-4 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-4">
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[var(--radius-control)] bg-primary-light text-primary-text">
+                      <AuthenticatedImage
+                        apiPath={
+                          category.coverAssetId ? `/learning/categories/${category.id}/cover` : null
+                        }
+                        alt={category.title}
+                        className="h-full w-full object-cover"
+                        fallback={
+                          <div className="flex h-full w-full items-center justify-center">
+                            <BookOpen className="h-6 w-6" aria-hidden="true" />
+                          </div>
+                        }
+                      />
                     </div>
-                    <p className="line-clamp-1 text-xs text-text-secondary">
-                      {category.description ?? 'Izoh kiritilmagan.'}
-                    </p>
-                    <p className="text-xs font-medium text-text-secondary">
-                      {category.lessonsCount} ta videodars
-                    </p>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-bold text-text-primary">{category.title}</h3>
+                        <Badge variant={isPublished ? 'success' : 'secondary'}>
+                          {isPublished ? 'Nashr qilingan' : 'Qoralama'}
+                        </Badge>
+                      </div>
+                      <p className="line-clamp-1 text-xs text-text-secondary">
+                        {category.description ?? 'Izoh kiritilmagan.'}
+                      </p>
+                      <p className="text-xs font-medium text-text-secondary">
+                        #{category.sortOrder + 1} bo‘lim
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button asChild size="sm" variant="secondary">
-                    <Link to={`/admin/categories/${category.id}`}>
-                      Bo‘limga kirish
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setEditingCategory(category)}
-                  >
-                    Tahrirlash
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void handleTogglePublish(category)}
-                  >
-                    {category.isPublished ? 'Nashrdan olish' : 'Nashr qilish'}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    aria-label={`${category.title} bo‘limini o‘chirish`}
-                    onClick={() => setDeletingCategory(category)}
-                  >
-                    <Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild size="sm" variant="secondary">
+                      <Link to={`/admin/categories/${category.id}`}>
+                        Bo‘limga kirish
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEditingCategory(category)}
+                    >
+                      Tahrirlash
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleTogglePublish(category)}
+                    >
+                      {isPublished ? 'Nashrdan olish' : 'Nashr qilish'}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`${category.title} bo‘limini o‘chirish`}
+                      onClick={() => setDeletingCategory(category)}
+                    >
+                      <Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
-      {/* Create Dialog */}
       <CategoryFormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
@@ -407,7 +424,6 @@ export default function AdminCategoriesPage() {
         onSubmitValues={handleCreate}
       />
 
-      {/* Edit Dialog */}
       <CategoryFormDialog
         open={Boolean(editingCategory)}
         onOpenChange={(open) => {
@@ -418,7 +434,6 @@ export default function AdminCategoriesPage() {
         onSubmitValues={handleUpdate}
       />
 
-      {/* Delete Confirmation */}
       <ConfirmDialog
         open={Boolean(deletingCategory)}
         onOpenChange={(open) => {

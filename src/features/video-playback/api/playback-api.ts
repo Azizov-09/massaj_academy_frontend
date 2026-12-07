@@ -1,67 +1,70 @@
-import type {
-  LearningLessonItem,
-  LearningLessonProgress,
-} from '@/features/learning-progress/api/learning-api';
+import type { LearningLessonDetail } from '@/features/learning-progress/api/learning-api';
 import { httpClient } from '@/shared/api/http-client';
-
-export interface LessonPlayerDetailResponse {
-  lesson: LearningLessonItem;
-  category: {
-    id: string;
-    title: string;
-  };
-  siblings: LearningLessonItem[];
-  progress: LearningLessonProgress | null;
-}
+import { getApiOrigin } from '@/shared/config/env';
 
 export interface PlaybackSession {
-  sessionId: string;
   streamUrl: string;
   streamType: 'mp4' | 'hls';
-  expiresAt: string;
-  refreshBeforeSeconds: number;
+  expiresIn: number;
+}
+
+export interface WatchProgressResponse {
+  lessonId: string;
+  watchedSeconds: number;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
+export function resolvePlaybackUrl(rawUrl: string): string {
+  if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://') || rawUrl.startsWith('blob:')) {
+    return rawUrl;
+  }
+
+  const origin = getApiOrigin();
+  if (!origin) {
+    return rawUrl;
+  }
+
+  const normalizedPath = rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`;
+  return `${origin}${normalizedPath}`;
 }
 
 export async function getLessonForPlayerApi(
   lessonId: string,
   signal?: AbortSignal,
-): Promise<LessonPlayerDetailResponse> {
-  return httpClient.get<LessonPlayerDetailResponse>(`/learning/lessons/${lessonId}`, { signal });
+): Promise<LearningLessonDetail> {
+  return httpClient.get<LearningLessonDetail>(`/learning/lessons/${lessonId}`, { signal });
 }
 
-export async function createPlaybackSessionApi(
+export async function requestPlaybackSessionApi(
   lessonId: string,
+  mode: 'learning' | 'admin' = 'learning',
   signal?: AbortSignal,
 ): Promise<PlaybackSession> {
-  return httpClient.post<PlaybackSession>(
-    `/learning/lessons/${lessonId}/playback-session`,
-    undefined,
-    { signal },
-  );
-}
+  const endpoint =
+    mode === 'admin'
+      ? `/admin/lessons/${lessonId}/playback`
+      : `/learning/lessons/${lessonId}/playback`;
 
-export async function refreshPlaybackSessionApi(
-  lessonId: string,
-  sessionId: string,
-  signal?: AbortSignal,
-): Promise<PlaybackSession> {
-  return httpClient.post<PlaybackSession>(
-    `/learning/lessons/${lessonId}/playback-session/refresh`,
-    { sessionId },
-    { signal },
-  );
+  const response = await httpClient.post<{ url: string; expiresIn: number }>(endpoint, undefined, {
+    signal,
+  });
+
+  const streamUrl = resolvePlaybackUrl(response.url);
+  const streamType: 'mp4' | 'hls' = streamUrl.includes('.m3u8') ? 'hls' : 'mp4';
+
+  return {
+    streamUrl,
+    streamType,
+    expiresIn: response.expiresIn,
+  };
 }
 
 export async function saveLessonProgressApi(
   lessonId: string,
-  payload: {
-    positionSeconds: number;
-    durationSeconds: number;
-    completed: boolean;
-  },
-): Promise<{ progress: LearningLessonProgress }> {
-  return httpClient.put<{ progress: LearningLessonProgress }>(
-    `/learning/lessons/${lessonId}/progress`,
-    payload,
-  );
+  watchedSeconds: number,
+): Promise<WatchProgressResponse> {
+  return httpClient.put<WatchProgressResponse>(`/learning/lessons/${lessonId}/progress`, {
+    watchedSeconds: Math.max(0, Math.floor(watchedSeconds)),
+  });
 }

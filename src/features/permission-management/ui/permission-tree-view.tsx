@@ -186,8 +186,8 @@ export function PermissionTreeView({
             </p>
           </div>
         </div>
-        <Badge variant={access.mode === 'ALL' ? 'default' : 'secondary'}>
-          {access.mode === 'ALL' ? 'ALL rejimi' : 'SELECTED rejimi'}
+        <Badge variant={access.accessMode === 'ALL' ? 'default' : 'secondary'}>
+          {access.accessMode === 'ALL' ? 'ALL rejimi' : 'SELECTED rejimi'}
         </Badge>
       </div>
 
@@ -246,11 +246,14 @@ export function PermissionTreeView({
                       type="button"
                       tabIndex={-1}
                       aria-label={`${category.title} bo‘limini tanlash`}
-                      disabled={access.mode === 'ALL'}
+                      disabled={access.accessMode === 'ALL'}
                       onClick={() => onToggleCategory(category)}
                       className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left disabled:cursor-not-allowed"
                     >
-                      <TriStateCheckbox state={catState.checked} disabled={access.mode === 'ALL'} />
+                      <TriStateCheckbox
+                        state={catState.checked}
+                        disabled={access.accessMode === 'ALL'}
+                      />
                       <Folder className="h-4 w-4 shrink-0 text-primary-text" aria-hidden="true" />
                       <span className="truncate text-sm font-bold text-text-primary">
                         {category.title}
@@ -259,8 +262,8 @@ export function PermissionTreeView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 pl-9 sm:pl-0">
-                    <Badge variant={category.isPublished ? 'success' : 'secondary'}>
-                      {category.isPublished ? 'Nashr qilingan' : 'Qoralama'}
+                    <Badge variant={category.status === 'PUBLISHED' ? 'success' : 'secondary'}>
+                      {category.status === 'PUBLISHED' ? 'Nashr qilingan' : 'Qoralama'}
                     </Badge>
                     {catState.isInheritedFromAll ? (
                       <Badge variant="default">ALL orqali</Badge>
@@ -311,7 +314,10 @@ export function PermissionTreeView({
                             className="flex cursor-pointer flex-wrap items-center justify-between gap-2 py-3 pr-4 pl-10 transition-colors hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-primary-text sm:pl-12"
                           >
                             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                              <TriStateCheckbox state={checked} disabled={access.mode === 'ALL'} />
+                              <TriStateCheckbox
+                                state={checked}
+                                disabled={access.accessMode === 'ALL'}
+                              />
                               <Video
                                 className="h-4 w-4 shrink-0 text-text-secondary"
                                 aria-hidden="true"
@@ -327,18 +333,20 @@ export function PermissionTreeView({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5 pl-7 sm:pl-0">
-                              <Badge variant={lesson.isPublished ? 'success' : 'secondary'}>
-                                {lesson.isPublished ? 'Nashr qilingan' : 'Qoralama'}
+                              <Badge
+                                variant={lesson.status === 'PUBLISHED' ? 'success' : 'secondary'}
+                              >
+                                {lesson.status === 'PUBLISHED' ? 'Nashr qilingan' : 'Qoralama'}
                               </Badge>
                               {lesson.processingStatus !== 'READY' ? (
                                 <Badge
                                   variant={
-                                    lesson.processingStatus === 'PROCESSING' ? 'warning' : 'danger'
+                                    lesson.processingStatus === 'FAILED' ? 'danger' : 'warning'
                                   }
                                 >
-                                  {lesson.processingStatus === 'PROCESSING'
-                                    ? 'Qayta ishlanmoqda'
-                                    : 'Xatolik'}
+                                  {lesson.processingStatus === 'FAILED'
+                                    ? 'Xatolik'
+                                    : 'Qayta ishlanmoqda'}
                                 </Badge>
                               ) : null}
                               {source === 'ALL' ? (

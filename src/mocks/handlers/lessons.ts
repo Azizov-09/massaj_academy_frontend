@@ -1,5 +1,5 @@
 import { delay, http, HttpResponse } from 'msw';
-import type { Lesson, VideoProcessingStatus } from '@/entities/lesson/model/types';
+import type { Lesson, VideoProcessingStatus } from '@/mocks/legacy-types';
 import { authenticateRequest, mockDb, pushActivity, syncCategoryLessonCounts } from '../db';
 
 interface LessonBody {

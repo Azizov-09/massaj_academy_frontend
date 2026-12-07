@@ -12,9 +12,9 @@ import {
   Trash2,
   UserPlus,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import type { UserRecord } from '@/entities/user/model/types';
+import type { UserRecord, UserStatus } from '@/entities/user/model/types';
 import {
   useDeleteUserMutation,
   useToggleUserStatusMutation,
@@ -55,7 +55,16 @@ const FILTER_OPTIONS: { value: FilterPreset; label: string }[] = [
   { value: 'ACCESS_SELECTED', label: 'Tanlangan darsliklarga ruxsat' },
 ];
 
-const PAGE_LIMIT = 6;
+const PAGE_LIMIT = 8;
+
+function getStatusBadgeProps(status: UserStatus): {
+  variant: 'success' | 'danger' | 'secondary';
+  label: string;
+} {
+  if (status === 'ACTIVE') return { variant: 'success', label: 'Faol' };
+  if (status === 'BLOCKED') return { variant: 'danger', label: 'Bloklangan' };
+  return { variant: 'secondary', label: 'Arxivlangan' };
+}
 
 function UsersLoadingSkeleton() {
   return (
@@ -101,21 +110,11 @@ export default function AdminUsersPage() {
     }
   }, [searchParams, setSearchParams]);
 
-  const statusParam =
-    filterPreset === 'ACTIVE' || filterPreset === 'BLOCKED' ? filterPreset : 'ALL';
-  const accessModeParam =
-    filterPreset === 'ACCESS_ALL'
-      ? 'ALL'
-      : filterPreset === 'ACCESS_SELECTED'
-        ? 'SELECTED'
-        : 'ALL_MODES';
-
+  const queryLimit = filterPreset === 'ALL' ? PAGE_LIMIT : 50;
   const { data, isLoading, isError, error, refetch } = useUsersQuery({
-    page,
-    limit: PAGE_LIMIT,
+    page: filterPreset === 'ALL' ? page : 1,
+    limit: queryLimit,
     search: debouncedSearch,
-    status: statusParam,
-    accessMode: accessModeParam,
   });
 
   const toggleStatusMutation = useToggleUserStatusMutation();
@@ -144,7 +143,7 @@ export default function AdminUsersPage() {
     try {
       await deleteMutation.mutateAsync(deletingUser.id);
       toast.success(
-        'Foydalanuvchi o‘chirildi',
+        'Foydalanuvchi arxivlandi',
         `${deletingUser.firstName} ${deletingUser.lastName}`,
       );
       setDeletingUser(null);
@@ -153,12 +152,27 @@ export default function AdminUsersPage() {
     }
   };
 
-  const users = data?.items ?? [];
+  const users = useMemo(() => {
+    const items = data?.items ?? [];
+    switch (filterPreset) {
+      case 'ACTIVE':
+        return items.filter((u) => u.status === 'ACTIVE');
+      case 'BLOCKED':
+        return items.filter((u) => u.status === 'BLOCKED');
+      case 'ACCESS_ALL':
+        return items.filter((u) => u.accessMode === 'ALL');
+      case 'ACCESS_SELECTED':
+        return items.filter((u) => u.accessMode === 'SELECTED');
+      default:
+        return items;
+    }
+  }, [data?.items, filterPreset]);
+
   const meta = data?.meta;
+  const totalPages = meta ? Math.max(1, Math.ceil(meta.total / (meta.limit || PAGE_LIMIT))) : 1;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-text-primary">Foydalanuvchilar</h2>
@@ -172,7 +186,6 @@ export default function AdminUsersPage() {
         </Button>
       </div>
 
-      {/* Search & Filters */}
       <Card>
         <CardContent className="space-y-4 pt-5">
           <div className="relative max-w-md">
@@ -216,7 +229,6 @@ export default function AdminUsersPage() {
         </CardContent>
       </Card>
 
-      {/* Content */}
       {isLoading ? (
         <UsersLoadingSkeleton />
       ) : isError ? (
@@ -238,7 +250,6 @@ export default function AdminUsersPage() {
         />
       ) : (
         <>
-          {/* Desktop Table */}
           <Card className="hidden overflow-hidden md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -253,210 +264,212 @@ export default function AdminUsersPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {users.map((item) => (
-                    <tr key={item.id} className="hover:bg-surface-muted/50">
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary-text">
-                            {getInitials(item.firstName, item.lastName)}
+                  {users.map((item) => {
+                    const statusBadge = getStatusBadgeProps(item.status);
+                    const isArchived = item.status === 'ARCHIVED';
+                    return (
+                      <tr key={item.id} className="hover:bg-surface-muted/50">
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary-text">
+                              {getInitials(item.firstName, item.lastName)}
+                            </div>
+                            <div>
+                              <p className="font-semibold text-text-primary">
+                                {item.firstName} {item.lastName}
+                              </p>
+                              <p className="text-xs text-text-secondary">
+                                {item.role === 'ADMIN' ? 'Administrator' : 'O‘quvchi'}
+                              </p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="font-semibold text-text-primary">
-                              {item.firstName} {item.lastName}
-                            </p>
-                            <p className="text-xs text-text-secondary">
-                              {item.role === 'ADMIN' ? 'Administrator' : 'O‘quvchi'}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-xs text-text-primary">
-                        {formatUzPhoneDisplay(item.phone)}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <Badge variant={item.status === 'ACTIVE' ? 'success' : 'danger'}>
-                          {item.status === 'ACTIVE' ? 'Faol' : 'Bloklangan'}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        {item.accessMode === 'ALL' ? (
-                          <Badge variant="default">Barcha darsliklar</Badge>
-                        ) : (
-                          <span className="text-xs text-text-secondary">
-                            Tanlangan ({item.assignedLessonsCount} ta dars)
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-text-secondary">
-                        {formatUzDate(item.createdAt)}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button asChild size="sm" variant="secondary">
-                            <Link to={`/admin/users/${item.id}/access`}>
-                              <BookPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                              Darslik qo‘shish
-                            </Link>
-                          </Button>
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-xs text-text-primary">
+                          {formatUzPhoneDisplay(item.phone)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {item.accessMode === 'ALL' ? (
+                            <Badge variant="default">Barcha darsliklar</Badge>
+                          ) : (
+                            <span className="text-xs font-medium text-text-secondary">
+                              Tanlangan darsliklar
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-text-secondary">
+                          {formatUzDate(item.createdAt)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center justify-end gap-2">
+                            <Button asChild size="sm" variant="secondary">
+                              <Link to={`/admin/users/${item.id}/access`}>
+                                <BookPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                Darslik qo‘shish
+                              </Link>
+                            </Button>
 
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                aria-label={`${item.firstName} ${item.lastName} amallari`}
-                                className="h-9 w-9"
-                              >
-                                <MoreVertical className="h-4 w-4" aria-hidden="true" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem asChild>
-                                <Link to={`/admin/users/${item.id}`}>
-                                  <Eye className="h-4 w-4" aria-hidden="true" />
-                                  Profilni ko‘rish
-                                </Link>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => setEditingUser(item)}>
-                                <Edit3 className="h-4 w-4" aria-hidden="true" />
-                                Tahrirlash
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => setResetPasswordUser(item)}>
-                                <KeyRound className="h-4 w-4" aria-hidden="true" />
-                                Parolni yangilash
-                              </DropdownMenuItem>
-                              {item.role !== 'ADMIN' ? (
-                                <>
-                                  <DropdownMenuItem onSelect={() => setStatusTargetUser(item)}>
-                                    {item.status === 'ACTIVE' ? (
-                                      <>
-                                        <Ban className="h-4 w-4" aria-hidden="true" />
-                                        Bloklash
-                                      </>
-                                    ) : (
-                                      <>
-                                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                        Blokdan chiqarish
-                                      </>
-                                    )}
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    destructive
-                                    onSelect={() => setDeletingUser(item)}
-                                  >
-                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                                    O‘chirish
-                                  </DropdownMenuItem>
-                                </>
-                              ) : null}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon"
+                                  aria-label={`${item.firstName} ${item.lastName} amallari`}
+                                  className="h-9 w-9"
+                                >
+                                  <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem asChild>
+                                  <Link to={`/admin/users/${item.id}`}>
+                                    <Eye className="h-4 w-4" aria-hidden="true" />
+                                    Profilni ko‘rish
+                                  </Link>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setEditingUser(item)}>
+                                  <Edit3 className="h-4 w-4" aria-hidden="true" />
+                                  Tahrirlash
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setResetPasswordUser(item)}>
+                                  <KeyRound className="h-4 w-4" aria-hidden="true" />
+                                  Parolni yangilash
+                                </DropdownMenuItem>
+                                {item.role !== 'ADMIN' && !isArchived ? (
+                                  <>
+                                    <DropdownMenuItem onSelect={() => setStatusTargetUser(item)}>
+                                      {item.status === 'ACTIVE' ? (
+                                        <>
+                                          <Ban className="h-4 w-4" aria-hidden="true" />
+                                          Bloklash
+                                        </>
+                                      ) : (
+                                        <>
+                                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                          Blokdan chiqarish
+                                        </>
+                                      )}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      destructive
+                                      onSelect={() => setDeletingUser(item)}
+                                    >
+                                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                      O‘chirish
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : null}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </Card>
 
-          {/* Mobile Card List */}
           <div className="space-y-3 md:hidden" aria-label="Foydalanuvchilar ro‘yxati">
-            {users.map((item) => (
-              <Card key={item.id}>
-                <CardContent className="space-y-4 pt-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary-text">
-                        {getInitials(item.firstName, item.lastName)}
+            {users.map((item) => {
+              const statusBadge = getStatusBadgeProps(item.status);
+              const isArchived = item.status === 'ARCHIVED';
+              return (
+                <Card key={item.id}>
+                  <CardContent className="space-y-4 pt-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary-text">
+                          {getInitials(item.firstName, item.lastName)}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-text-primary">
+                            {item.firstName} {item.lastName}
+                          </p>
+                          <p className="font-mono text-xs text-text-secondary">
+                            {formatUzPhoneDisplay(item.phone)}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-text-primary">
-                          {item.firstName} {item.lastName}
-                        </p>
-                        <p className="font-mono text-xs text-text-secondary">
-                          {formatUzPhoneDisplay(item.phone)}
-                        </p>
-                      </div>
+                      <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
                     </div>
-                    <Badge variant={item.status === 'ACTIVE' ? 'success' : 'danger'}>
-                      {item.status === 'ACTIVE' ? 'Faol' : 'Bloklangan'}
-                    </Badge>
-                  </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
-                    <span>
-                      {item.accessMode === 'ALL'
-                        ? 'Barcha darsliklarga ruxsat'
-                        : `Tanlangan (${item.assignedLessonsCount} ta dars)`}
-                    </span>
-                    <span>{formatUzDate(item.createdAt)}</span>
-                  </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+                      <span>
+                        {item.accessMode === 'ALL'
+                          ? 'Barcha darsliklarga ruxsat'
+                          : 'Tanlangan darsliklar'}
+                      </span>
+                      <span>{formatUzDate(item.createdAt)}</span>
+                    </div>
 
-                  <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                    <Button asChild size="sm" variant="secondary" className="flex-1">
-                      <Link to={`/admin/users/${item.id}/access`}>
-                        <BookPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                        Darslik qo‘shish
-                      </Link>
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setEditingUser(item)}
-                    >
-                      Tahrirlash
-                    </Button>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          aria-label={`${item.firstName} ${item.lastName} qo‘shimcha amallar`}
-                          className="h-9 w-9"
-                        >
-                          <MoreVertical className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem asChild>
-                          <Link to={`/admin/users/${item.id}`}>
-                            <Eye className="h-4 w-4" aria-hidden="true" />
-                            Profilni ko‘rish
-                          </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setResetPasswordUser(item)}>
-                          <KeyRound className="h-4 w-4" aria-hidden="true" />
-                          Parolni yangilash
-                        </DropdownMenuItem>
-                        {item.role !== 'ADMIN' ? (
-                          <>
-                            <DropdownMenuItem onSelect={() => setStatusTargetUser(item)}>
-                              {item.status === 'ACTIVE' ? 'Bloklash' : 'Blokdan chiqarish'}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem destructive onSelect={() => setDeletingUser(item)}>
-                              O‘chirish
-                            </DropdownMenuItem>
-                          </>
-                        ) : null}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                    <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                      <Button asChild size="sm" variant="secondary" className="flex-1">
+                        <Link to={`/admin/users/${item.id}/access`}>
+                          <BookPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                          Darslik qo‘shish
+                        </Link>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setEditingUser(item)}
+                      >
+                        Tahrirlash
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            aria-label={`${item.firstName} ${item.lastName} qo‘shimcha amallar`}
+                            className="h-9 w-9"
+                          >
+                            <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem asChild>
+                            <Link to={`/admin/users/${item.id}`}>
+                              <Eye className="h-4 w-4" aria-hidden="true" />
+                              Profilni ko‘rish
+                            </Link>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => setResetPasswordUser(item)}>
+                            <KeyRound className="h-4 w-4" aria-hidden="true" />
+                            Parolni yangilash
+                          </DropdownMenuItem>
+                          {item.role !== 'ADMIN' && !isArchived ? (
+                            <>
+                              <DropdownMenuItem onSelect={() => setStatusTargetUser(item)}>
+                                {item.status === 'ACTIVE' ? 'Bloklash' : 'Blokdan chiqarish'}
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem destructive onSelect={() => setDeletingUser(item)}>
+                                O‘chirish
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
 
-          {/* Server-side Pagination */}
-          {meta && meta.totalPages > 1 ? (
+          {filterPreset === 'ALL' && meta && totalPages > 1 ? (
             <div className="flex flex-col items-center justify-between gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 sm:flex-row">
               <p className="text-xs text-text-secondary">
-                Jami {meta.total} ta foydalanuvchi • Sahifa {meta.page} / {meta.totalPages}
+                Jami {meta.total} ta foydalanuvchi • Sahifa {meta.page} / {totalPages}
               </p>
               <div className="flex items-center gap-2">
                 <Button
@@ -473,8 +486,8 @@ export default function AdminUsersPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={meta.page >= meta.totalPages}
-                  onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))}
+                  disabled={meta.page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 >
                   Keyingi
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -485,7 +498,6 @@ export default function AdminUsersPage() {
         </>
       )}
 
-      {/* Dialogs */}
       <CreateUserDialog open={createOpen} onOpenChange={setCreateOpen} />
       <EditUserDialog user={editingUser} onClose={() => setEditingUser(null)} />
       <ResetPasswordDialog user={resetPasswordUser} onClose={() => setResetPasswordUser(null)} />
@@ -516,9 +528,9 @@ export default function AdminUsersPage() {
         onOpenChange={(open) => {
           if (!open) setDeletingUser(null);
         }}
-        title="Foydalanuvchini o‘chirish"
-        description={`«${deletingUser?.firstName ?? ''} ${deletingUser?.lastName ?? ''}» hisobini butunlay o‘chirishni tasdiqlaysizmi? Bu amalni ortga qaytarib bo‘lmaydi.`}
-        confirmLabel="O‘chirish"
+        title="Foydalanuvchini arxivlash"
+        description={`«${deletingUser?.firstName ?? ''} ${deletingUser?.lastName ?? ''}» hisobini arxivlashni tasdiqlaysizmi? Arxivlangan foydalanuvchi tizimga kira olmaydi.`}
+        confirmLabel="Arxivlash"
         isLoading={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
       />

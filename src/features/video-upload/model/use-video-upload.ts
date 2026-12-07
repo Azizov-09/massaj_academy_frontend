@@ -1,20 +1,26 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Lesson } from '@/entities/lesson/model/types';
+import type { AdminLesson } from '@/entities/lesson/model/types';
 import { useAuth } from '@/features/authentication/model/use-auth';
+import {
+  createLessonApi,
+  updateLessonApi,
+  getAdminLessonApi,
+} from '@/features/lesson-management/api/lesson-api';
+import type { InitiateMediaUploadResponse } from '@/shared/api/media-upload';
 import { getErrorMessage } from '@/shared/api/errors';
 import { queryKeys } from '@/shared/api/query-keys';
 import {
-  cancelVideoUploadApi,
-  completeVideoUploadApi,
-  getMediaProcessingStatusApi,
-  initiateVideoReplacementApi,
-  initiateVideoUploadApi,
+  cancelMediaUploadApi,
+  completeMediaUploadApi,
+  getMediaStatusApi,
+  getSignedUploadPartApi,
+  initiateMediaUploadApi,
   retryMediaProcessingApi,
+  uploadChunkToSignedUrl,
   type UploadLifecycleStage,
-  type UploadPartResponse,
-  uploadVideoPartApi,
 } from '../api/upload-api';
+import { resolveVideoMimeType } from '../model/upload-config';
 
 export interface UploadMetrics {
   uploadedBytes: number;
@@ -29,9 +35,7 @@ export interface StartUploadParams {
   title: string;
   description: string | null;
   sortOrder: number;
-  isPublished: boolean;
   file: File;
-  durationSeconds: number;
   replaceLessonId?: string;
 }
 
@@ -52,10 +56,13 @@ export function useVideoUploadController() {
   const [metrics, setMetrics] = useState<UploadMetrics>(INITIAL_METRICS);
   const [processingPercent, setProcessingPercent] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [uploadedLesson, setUploadedLesson] = useState<Lesson | null>(null);
+  const [uploadedLesson, setUploadedLesson] = useState<AdminLesson | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const activeUploadIdRef = useRef<string | null>(null);
+  const activeUploadSessionRef = useRef<InitiateMediaUploadResponse | null>(null);
+  const activeMediaIdRef = useRef<string | null>(null);
+  const activeLessonRef = useRef<AdminLesson | null>(null);
   const lastParamsRef = useRef<StartUploadParams | null>(null);
   const pollingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -77,6 +84,9 @@ export function useVideoUploadController() {
     async (categoryId: string) => {
       await Promise.all([
         queryClient.invalidateQueries({
+          queryKey: ['admin', userId, 'categories', categoryId, 'lessons'],
+        }),
+        queryClient.invalidateQueries({
           queryKey: queryKeys.admin.categoryDetail(userId, categoryId),
         }),
         queryClient.invalidateQueries({ queryKey: ['admin', userId, 'categories'] }),
@@ -87,33 +97,42 @@ export function useVideoUploadController() {
   );
 
   const pollProcessingStatus = useCallback(
-    (lessonId: string, categoryId: string, signal: AbortSignal) => {
+    (mediaId: string, categoryId: string, signal: AbortSignal) => {
       const checkStatus = async () => {
         if (signal.aborted) return;
         try {
-          const statusRes = await getMediaProcessingStatusApi(lessonId, signal);
+          const statusRes = await getMediaStatusApi(mediaId, signal);
           if (signal.aborted) return;
 
-          setProcessingPercent(statusRes.progressPercent);
+          setProcessingPercent(statusRes.processingProgress);
 
           if (statusRes.processingStatus === 'READY') {
+            const savedLesson = activeLessonRef.current
+              ? await getAdminLessonApi(activeLessonRef.current.id, signal)
+              : null;
+            if (signal.aborted) return;
+            setProcessingPercent(100);
             setStage('READY');
-            setUploadedLesson((prev) => (prev ? { ...prev, processingStatus: 'READY' } : prev));
+            setUploadedLesson(savedLesson);
             await invalidateCategoryData(categoryId);
             return;
           }
 
           if (statusRes.processingStatus === 'FAILED') {
             setStage('FAILED');
-            setErrorMessage(statusRes.errorMessage ?? 'Videoni qayta ishlashda xatolik yuz berdi.');
-            setUploadedLesson((prev) => (prev ? { ...prev, processingStatus: 'FAILED' } : prev));
+            setErrorMessage(
+              statusRes.processingError ?? 'Videoni qayta ishlashda xatolik yuz berdi.',
+            );
+            if (activeLessonRef.current) {
+              setUploadedLesson(await getAdminLessonApi(activeLessonRef.current.id, signal));
+            }
             await invalidateCategoryData(categoryId);
             return;
           }
 
           pollingTimerRef.current = setTimeout(() => {
             void checkStatus();
-          }, 350);
+          }, 500);
         } catch (err) {
           if (signal.aborted) return;
           setStage('FAILED');
@@ -127,14 +146,19 @@ export function useVideoUploadController() {
   );
 
   const startUpload = useCallback(
-    async (params: StartUploadParams): Promise<Lesson | null> => {
+    async (params: StartUploadParams, resume = false): Promise<AdminLesson | null> => {
       clearPolling();
       abortControllerRef.current?.abort();
 
       const controller = new AbortController();
       abortControllerRef.current = controller;
       lastParamsRef.current = params;
-      activeUploadIdRef.current = null;
+      if (!resume) {
+        activeUploadIdRef.current = null;
+        activeUploadSessionRef.current = null;
+      }
+      activeMediaIdRef.current = null;
+      activeLessonRef.current = null;
 
       setStage('UPLOADING');
       setErrorMessage(null);
@@ -149,90 +173,105 @@ export function useVideoUploadController() {
       });
 
       const startedAt = Date.now();
+      const mimeType = resolveVideoMimeType(params.file);
 
       try {
-        const initRes = params.replaceLessonId
-          ? await initiateVideoReplacementApi(
-              params.replaceLessonId,
-              {
-                fileName: params.file.name,
-                fileSize: params.file.size,
-                mimeType: params.file.type || 'video/mp4',
-                durationSeconds: params.durationSeconds,
-              },
-              controller.signal,
-            )
-          : await initiateVideoUploadApi(
-              {
-                categoryId: params.categoryId,
-                title: params.title,
-                description: params.description,
-                sortOrder: params.sortOrder,
-                isPublished: false,
-                fileName: params.file.name,
-                fileSize: params.file.size,
-                mimeType: params.file.type || 'video/mp4',
-                durationSeconds: params.durationSeconds,
-              },
-              controller.signal,
-            );
+        const initRes =
+          (resume && activeUploadSessionRef.current) ||
+          (await initiateMediaUploadApi(
+            {
+              fileName: params.file.name,
+              mimeType,
+              sizeBytes: params.file.size,
+              kind: 'VIDEO',
+            },
+            controller.signal,
+          ));
 
-        activeUploadIdRef.current = initRes.uploadId;
+        activeUploadIdRef.current = initRes.id;
+        activeUploadSessionRef.current = initRes;
+        const confirmedParts = resume
+          ? ((await getMediaStatusApi(initRes.id, controller.signal)).parts ?? [])
+          : [];
 
-        const completedParts: UploadPartResponse[] = [];
-        const chunkSize = Math.max(1, initRes.chunkSizeBytes);
+        const partSize = Math.max(1, initRes.partSize);
+        let uploadedSoFar = 0;
 
-        for (let partNumber = 1; partNumber <= initRes.totalParts; partNumber += 1) {
+        for (let partNumber = 1; partNumber <= initRes.partCount; partNumber += 1) {
+          const confirmed = confirmedParts.find((part) => part.partNumber === partNumber);
+          if (confirmed) {
+            uploadedSoFar += confirmed.size;
+            continue;
+          }
           if (controller.signal.aborted) {
             throw new DOMException('Aborted', 'AbortError');
           }
 
-          const start = (partNumber - 1) * chunkSize;
-          const end = Math.min(params.file.size, start + chunkSize);
+          const start = (partNumber - 1) * partSize;
+          const end = Math.min(params.file.size, start + partSize);
           const slice = params.file.slice(start, end);
 
-          const partRes = await uploadVideoPartApi(
-            initRes.uploadId,
+          const signedPart = await getSignedUploadPartApi(
+            initRes.id,
             partNumber,
-            slice,
             controller.signal,
           );
-          completedParts.push(partRes);
 
-          const elapsedSeconds = Math.max(0.1, (Date.now() - startedAt) / 1000);
-          const speedBytesPerSec = end / elapsedSeconds;
-          const remainingBytes = Math.max(0, params.file.size - end);
-          const etaSeconds =
-            speedBytesPerSec > 0 ? Math.ceil(remainingBytes / speedBytesPerSec) : null;
+          const bytesBeforePart = uploadedSoFar;
+          await uploadChunkToSignedUrl({
+            url: signedPart.url,
+            chunk: slice,
+            contentType: mimeType,
+            signal: controller.signal,
+            onProgress: (loadedInPart) => {
+              const totalLoaded = Math.min(params.file.size, bytesBeforePart + loadedInPart);
+              const elapsedSeconds = Math.max(0.1, (Date.now() - startedAt) / 1000);
+              const speedBytesPerSec = totalLoaded / elapsedSeconds;
+              const remainingBytes = Math.max(0, params.file.size - totalLoaded);
+              const etaSeconds =
+                speedBytesPerSec > 0 ? Math.ceil(remainingBytes / speedBytesPerSec) : null;
 
-          setMetrics({
-            uploadedBytes: end,
-            totalBytes: params.file.size,
-            percent: Math.min(100, Math.round((end / params.file.size) * 100)),
-            speedBytesPerSec,
-            etaSeconds,
+              setMetrics({
+                uploadedBytes: totalLoaded,
+                totalBytes: params.file.size,
+                percent: Math.min(100, Math.round((totalLoaded / params.file.size) * 100)),
+                speedBytesPerSec,
+                etaSeconds,
+              });
+            },
           });
+
+          uploadedSoFar = Math.min(params.file.size, bytesBeforePart + slice.size);
         }
 
         setStage('UPLOADED');
-        const completed = await completeVideoUploadApi(
-          initRes.uploadId,
-          completedParts,
-          controller.signal,
-        );
+        const completed = await completeMediaUploadApi(initRes.id, controller.signal);
         activeUploadIdRef.current = null;
-        setUploadedLesson(completed.lesson);
+        activeMediaIdRef.current = completed.id;
+
+        const lesson = params.replaceLessonId
+          ? await updateLessonApi(params.replaceLessonId, { mediaAssetId: completed.id })
+          : await createLessonApi(params.categoryId, {
+              title: params.title,
+              description: params.description,
+              mediaAssetId: completed.id,
+              status: 'DRAFT',
+              sortOrder: params.sortOrder,
+            });
+
+        activeLessonRef.current = lesson;
+        setUploadedLesson(lesson);
         await invalidateCategoryData(params.categoryId);
 
-        if (completed.lesson.processingStatus === 'READY') {
+        if (completed.processingStatus === 'READY') {
           setProcessingPercent(100);
           setStage('READY');
-          return completed.lesson;
+          return lesson;
         }
 
         setStage('PROCESSING');
-        pollProcessingStatus(completed.lesson.id, params.categoryId, controller.signal);
-        return completed.lesson;
+        pollProcessingStatus(completed.id, params.categoryId, controller.signal);
+        return lesson;
       } catch (err) {
         if (controller.signal.aborted) {
           setStage('CANCELLED');
@@ -249,34 +288,40 @@ export function useVideoUploadController() {
 
   const cancelUpload = useCallback(async () => {
     clearPolling();
-    const uploadId = activeUploadIdRef.current;
     abortControllerRef.current?.abort();
+
+    const uploadId = activeUploadIdRef.current;
     activeUploadIdRef.current = null;
 
     if (uploadId) {
       try {
-        await cancelVideoUploadApi(uploadId);
+        await cancelMediaUploadApi(uploadId);
       } catch {
-        // Ignore cancellation network errors after local abort
+        // Upload may already be completed or cleaned up
       }
     }
+
     setStage('CANCELLED');
     setErrorMessage('Yuklash bekor qilindi.');
   }, [clearPolling]);
 
   const retry = useCallback(async () => {
-    if (uploadedLesson && uploadedLesson.processingStatus === 'FAILED') {
+    const existingMediaId = activeMediaIdRef.current;
+    const existingLesson = activeLessonRef.current;
+
+    if (existingMediaId && existingLesson) {
       clearPolling();
+      abortControllerRef.current?.abort();
       const controller = new AbortController();
       abortControllerRef.current = controller;
-      setErrorMessage(null);
+
       setStage('PROCESSING');
-      setProcessingPercent(15);
+      setErrorMessage(null);
+      setProcessingPercent(0);
 
       try {
-        const res = await retryMediaProcessingApi(uploadedLesson.id);
-        setUploadedLesson(res.lesson);
-        pollProcessingStatus(res.lesson.id, res.lesson.categoryId, controller.signal);
+        await retryMediaProcessingApi(existingMediaId);
+        pollProcessingStatus(existingMediaId, existingLesson.categoryId, controller.signal);
       } catch (err) {
         setStage('FAILED');
         setErrorMessage(getErrorMessage(err));
@@ -285,14 +330,16 @@ export function useVideoUploadController() {
     }
 
     if (lastParamsRef.current) {
-      await startUpload(lastParamsRef.current);
+      await startUpload(lastParamsRef.current, Boolean(activeUploadIdRef.current));
     }
-  }, [clearPolling, pollProcessingStatus, startUpload, uploadedLesson]);
+  }, [clearPolling, pollProcessingStatus, startUpload]);
 
   const resetController = useCallback(() => {
     clearPolling();
     abortControllerRef.current?.abort();
     activeUploadIdRef.current = null;
+    activeMediaIdRef.current = null;
+    activeLessonRef.current = null;
     lastParamsRef.current = null;
     setStage('IDLE');
     setMetrics(INITIAL_METRICS);

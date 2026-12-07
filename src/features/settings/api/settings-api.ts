@@ -1,37 +1,27 @@
-import type { UserRole } from '@/entities/user/model/types';
 import { httpClient } from '@/shared/api/http-client';
 
-export interface AdminSettingsResponse {
-  profile: {
-    firstName: string;
-    lastName: string;
-    phone: string;
-    role: UserRole;
-  };
-  platform: {
-    platformName: string;
-  };
+export interface PlatformSettings {
+  id: 'system';
+  platformName: string;
+  updatedAt: string;
 }
 
-export async function getAdminSettingsApi(signal?: AbortSignal): Promise<AdminSettingsResponse> {
-  return httpClient.get<AdminSettingsResponse>('/admin/settings', { signal });
+export async function getAdminSettingsApi(signal?: AbortSignal): Promise<PlatformSettings> {
+  return httpClient.get<PlatformSettings>('/admin/settings', { signal });
 }
 
 export async function updateAdminPasswordApi(payload: {
-  currentPassword: string;
+  oldPassword: string;
   newPassword: string;
-}): Promise<{ success: boolean; sessionInvalidated: boolean }> {
-  return httpClient.patch<{ success: boolean; sessionInvalidated: boolean }>(
-    '/admin/settings/password',
+}): Promise<{ changed: boolean; loginRequired: boolean }> {
+  return httpClient.patch<{ changed: boolean; loginRequired: boolean }>(
+    '/auth/change-password',
     payload,
   );
 }
 
 export async function updatePlatformSettingsApi(payload: {
   platformName: string;
-}): Promise<{ platform: { platformName: string } }> {
-  return httpClient.patch<{ platform: { platformName: string } }>(
-    '/admin/settings/platform',
-    payload,
-  );
+}): Promise<PlatformSettings> {
+  return httpClient.patch<PlatformSettings>('/admin/settings', payload);
 }

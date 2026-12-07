@@ -127,7 +127,7 @@ describe('MSW Integration Flows (Phases 2, 3, 4, 6)', () => {
     signInMockAdmin();
     renderTestApp('/admin/users');
 
-    expect(await screen.findByText(/Jami 12 ta foydalanuvchi/)).toBeInTheDocument();
+    expect(await screen.findByText(/Jami 11 ta foydalanuvchi/)).toBeInTheDocument();
     expect(screen.getByText(/Sahifa 1 \/ 2/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Keyingi/i }));

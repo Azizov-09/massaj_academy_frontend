@@ -18,7 +18,6 @@ import { ROUTES } from '@/shared/constants/routes';
 import {
   formatBytes,
   formatDuration,
-  formatUzDate,
   formatUzDateTime,
   formatUzPhoneDisplay,
   getInitials,
@@ -66,6 +65,10 @@ function DashboardSkeleton() {
   );
 }
 
+function formatAuditActionLabel(action: string, entityType: string): string {
+  return `${action} (${entityType})`;
+}
+
 export default function AdminDashboardPage() {
   const { data, isLoading, isError, error, refetch } = useDashboardQuery();
 
@@ -77,36 +80,37 @@ export default function AdminDashboardPage() {
     return <ErrorState description={getErrorMessage(error)} onRetry={() => void refetch()} />;
   }
 
+  const usedBytes = Number(data.storageUsageBytes) || 0;
+  const reservedBytes = Number(data.storageReservedBytes) || 0;
+  const quotaBytes = Number(data.storageQuotaBytes) || 0;
   const storagePercent =
-    data.storageUsage.quotaBytes > 0
-      ? Math.min(
-          100,
-          Math.round((data.storageUsage.usedBytes / data.storageUsage.quotaBytes) * 100),
-        )
-      : 0;
+    quotaBytes > 0 ? Math.min(100, Math.round((usedBytes / quotaBytes) * 100)) : 0;
+
+  const readyRecentCount = data.recentMedia.filter((m) => m.processingStatus === 'READY').length;
+  const failedRecentCount = data.recentMedia.filter((m) => m.processingStatus === 'FAILED').length;
 
   const statCards = [
     {
       label: 'Jami foydalanuvchilar',
-      value: data.stats.totalUsers,
+      value: data.users,
       icon: Users,
       tone: 'bg-primary-light text-primary-text',
     },
     {
       label: 'Faol foydalanuvchilar',
-      value: data.stats.activeUsers,
+      value: data.activeUsers,
       icon: UserCheck,
       tone: 'bg-success-light text-success',
     },
     {
       label: 'Jami bo‘limlar',
-      value: data.stats.totalCategories,
+      value: data.categories,
       icon: BookOpen,
       tone: 'bg-primary-light text-primary-text',
     },
     {
       label: 'Jami videodarslar',
-      value: data.stats.totalLessons,
+      value: data.lessons,
       icon: Video,
       tone: 'bg-warning-light text-warning',
     },
@@ -175,35 +179,32 @@ export default function AdminDashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Video processing holatlari</CardTitle>
-            <CardDescription>Yuklangan videolarning qayta ishlanish statistikasi</CardDescription>
+            <CardDescription>
+              Nashr qilingan darslar: {data.publishedLessons} • Bloklangan hisoblar:{' '}
+              {data.blockedUsers}
+            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-[var(--radius-control)] border border-border bg-surface-muted p-4">
-              <div className="flex items-center gap-2 text-success">
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                <span className="text-xs font-semibold">Tayyor</span>
-              </div>
-              <p className="mt-2 text-2xl font-bold text-text-primary">
-                {data.processingCounts.ready}
-              </p>
-            </div>
             <div className="rounded-[var(--radius-control)] border border-border bg-surface-muted p-4">
               <div className="flex items-center gap-2 text-warning">
                 <Clock className="h-4 w-4" aria-hidden="true" />
                 <span className="text-xs font-semibold">Jarayonda</span>
               </div>
-              <p className="mt-2 text-2xl font-bold text-text-primary">
-                {data.processingCounts.processing}
-              </p>
+              <p className="mt-2 text-2xl font-bold text-text-primary">{data.processingMedia}</p>
+            </div>
+            <div className="rounded-[var(--radius-control)] border border-border bg-surface-muted p-4">
+              <div className="flex items-center gap-2 text-success">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span className="text-xs font-semibold">So‘nggi tayyor</span>
+              </div>
+              <p className="mt-2 text-2xl font-bold text-text-primary">{readyRecentCount}</p>
             </div>
             <div className="rounded-[var(--radius-control)] border border-border bg-surface-muted p-4">
               <div className="flex items-center gap-2 text-danger">
                 <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                <span className="text-xs font-semibold">Xatolik</span>
+                <span className="text-xs font-semibold">So‘nggi xatolik</span>
               </div>
-              <p className="mt-2 text-2xl font-bold text-text-primary">
-                {data.processingCounts.failed}
-              </p>
+              <p className="mt-2 text-2xl font-bold text-text-primary">{failedRecentCount}</p>
             </div>
           </CardContent>
         </Card>
@@ -223,10 +224,10 @@ export default function AdminDashboardPage() {
           <CardContent className="space-y-4">
             <div className="flex items-baseline justify-between text-sm">
               <span className="font-semibold text-text-primary">
-                {formatBytes(data.storageUsage.usedBytes)} ishlatilgan
+                {formatBytes(usedBytes)} ishlatilgan
               </span>
               <span className="text-text-secondary">
-                Jami {formatBytes(data.storageUsage.quotaBytes)} ({storagePercent}%)
+                Jami {formatBytes(quotaBytes)} ({storagePercent}%)
               </span>
             </div>
             <div
@@ -243,14 +244,14 @@ export default function AdminDashboardPage() {
               />
             </div>
             <p className="text-xs text-text-secondary">
-              Bo‘sh joy:{' '}
-              {formatBytes(Math.max(0, data.storageUsage.quotaBytes - data.storageUsage.usedBytes))}
+              Bo‘sh joy: {formatBytes(Math.max(0, quotaBytes - usedBytes))}
+              {reservedBytes > 0 ? ` • Band qilingan: ${formatBytes(reservedBytes)}` : ''}
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Recent Users, Recent Videos, Recent Activities */}
+      {/* Recent Users, Recent Media, Recent Activity */}
       <div className="grid gap-6 xl:grid-cols-3">
         {/* Oxirgi qo'shilgan foydalanuvchilar */}
         <Card>
@@ -290,7 +291,11 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                   <Badge variant={item.status === 'ACTIVE' ? 'success' : 'danger'}>
-                    {item.status === 'ACTIVE' ? 'Faol' : 'Bloklangan'}
+                    {item.status === 'ACTIVE'
+                      ? 'Faol'
+                      : item.status === 'BLOCKED'
+                        ? 'Bloklangan'
+                        : 'Arxivlangan'}
                   </Badge>
                 </Link>
               ))
@@ -303,7 +308,7 @@ export default function AdminDashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <div>
               <CardTitle className="text-base">Oxirgi yuklangan videolar</CardTitle>
-              <CardDescription>Darsliklardagi yangi video materiallar</CardDescription>
+              <CardDescription>So‘nggi media fayllar holati</CardDescription>
             </div>
             <Link
               to={ROUTES.ADMIN_CATEGORIES}
@@ -313,39 +318,41 @@ export default function AdminDashboardPage() {
             </Link>
           </CardHeader>
           <CardContent className="space-y-3">
-            {data.recentVideos.length === 0 ? (
-              <p className="text-sm text-text-secondary">Videolar topilmadi.</p>
+            {data.recentMedia.length === 0 ? (
+              <p className="text-sm text-text-secondary">Media fayllar topilmadi.</p>
             ) : (
-              data.recentVideos.map((video) => (
-                <Link
-                  key={video.id}
-                  to={`/admin/categories/${video.categoryId}`}
-                  className="flex items-start justify-between gap-3 rounded-[var(--radius-control)] border border-border p-3 transition-colors hover:bg-surface-muted"
+              data.recentMedia.map((media) => (
+                <div
+                  key={media.id}
+                  className="flex items-start justify-between gap-3 rounded-[var(--radius-control)] border border-border p-3"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <p className="truncate text-sm font-semibold text-text-primary">
-                      {video.title}
+                      {media.originalFileName}
                     </p>
                     <p className="truncate text-xs text-text-secondary">
-                      {video.categoryTitle} • {formatDuration(video.durationSeconds)}
+                      {formatBytes(Number(media.sizeBytes) || 0)}
+                      {media.durationSeconds !== null
+                        ? ` • ${formatDuration(media.durationSeconds)}`
+                        : ''}
                     </p>
                   </div>
                   <Badge
                     variant={
-                      video.processingStatus === 'READY'
+                      media.processingStatus === 'READY'
                         ? 'success'
-                        : video.processingStatus === 'PROCESSING'
-                          ? 'warning'
-                          : 'danger'
+                        : media.processingStatus === 'FAILED'
+                          ? 'danger'
+                          : 'warning'
                     }
                   >
-                    {video.processingStatus === 'READY'
+                    {media.processingStatus === 'READY'
                       ? 'Tayyor'
-                      : video.processingStatus === 'PROCESSING'
-                        ? 'Jarayonda'
-                        : 'Xatolik'}
+                      : media.processingStatus === 'FAILED'
+                        ? 'Xatolik'
+                        : `${media.processingProgress}%`}
                   </Badge>
-                </Link>
+                </div>
               ))
             )}
           </CardContent>
@@ -358,10 +365,10 @@ export default function AdminDashboardPage() {
             <CardDescription>Tizimdagi oxirgi amallar jurnali</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {data.recentActivities.length === 0 ? (
+            {data.recentActivity.length === 0 ? (
               <p className="text-sm text-text-secondary">Faoliyatlar mavjud emas.</p>
             ) : (
-              data.recentActivities.map((act) => (
+              data.recentActivity.map((act) => (
                 <div
                   key={act.id}
                   className="flex items-start gap-3 rounded-[var(--radius-control)] border border-border bg-surface-muted/60 p-3"
@@ -370,10 +377,11 @@ export default function AdminDashboardPage() {
                     <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <p className="text-xs font-medium text-text-primary">{act.description}</p>
+                    <p className="text-xs font-medium text-text-primary">
+                      {formatAuditActionLabel(act.action, act.entityType)}
+                    </p>
                     <p className="text-[11px] text-text-secondary">
-                      {act.actorName} • {formatUzDateTime(act.createdAt)} •{' '}
-                      {formatUzDate(act.createdAt)}
+                      {formatUzDateTime(act.createdAt)}
                     </p>
                   </div>
                 </div>

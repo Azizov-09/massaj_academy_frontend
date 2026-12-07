@@ -15,18 +15,23 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import type { Lesson } from '@/entities/lesson/model/types';
+import type { PublicationStatus } from '@/entities/category/model/types';
+import type { AdminLesson } from '@/entities/lesson/model/types';
 import {
   useCategoriesQuery,
   useCategoryDetailQuery,
   useUpdateCategoryMutation,
 } from '@/features/category-management/model/use-categories';
-import { CategoryFormDialog } from '@/features/category-management/ui/category-form-dialog';
+import {
+  CategoryFormDialog,
+  type CategoryFormSubmitValues,
+} from '@/features/category-management/ui/category-form-dialog';
 import {
   moveLessonByStep,
   reorderLessonList,
 } from '@/features/lesson-management/model/reorder-utils';
 import {
+  useCategoryLessonsQuery,
   useDeleteLessonMutation,
   useReorderLessonsMutation,
   useToggleLessonPublishMutation,
@@ -41,6 +46,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/lib/cn';
 import { formatDuration } from '@/shared/lib/format';
 import {
+  AuthenticatedImage,
   Badge,
   Button,
   Card,
@@ -56,8 +62,23 @@ export default function AdminCategoryDetailPage() {
   const { categoryId = '' } = useParams();
   const toast = useToast();
 
-  const { data, isLoading, isError, error, refetch } = useCategoryDetailQuery(categoryId);
-  const { data: categoriesData } = useCategoriesQuery({ status: 'ALL' });
+  const {
+    data: category,
+    isLoading: categoryLoading,
+    isError: categoryError,
+    error: categoryErrObj,
+    refetch: refetchCategory,
+  } = useCategoryDetailQuery(categoryId);
+
+  const {
+    data: lessonsData,
+    isLoading: lessonsLoading,
+    isError: lessonsError,
+    error: lessonsErrObj,
+    refetch: refetchLessons,
+  } = useCategoryLessonsQuery(categoryId, { limit: 100 });
+
+  const { data: categoriesData } = useCategoriesQuery({ limit: 50 });
   const updateCategoryMutation = useUpdateCategoryMutation(categoryId);
 
   const updateLessonMutation = useUpdateLessonMutation(categoryId);
@@ -65,17 +86,17 @@ export default function AdminCategoryDetailPage() {
   const deleteLessonMutation = useDeleteLessonMutation(categoryId);
   const reorderMutation = useReorderLessonsMutation(categoryId);
 
-  const [optimisticLessons, setOptimisticLessons] = useState<Lesson[] | null>(null);
+  const [optimisticLessons, setOptimisticLessons] = useState<AdminLesson[] | null>(null);
   const [draggedLessonId, setDraggedLessonId] = useState<string | null>(null);
 
   const [editCategoryOpen, setEditCategoryOpen] = useState(false);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [replaceLesson, setReplaceLesson] = useState<Lesson | null>(null);
-  const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
-  const [previewLesson, setPreviewLesson] = useState<Lesson | null>(null);
-  const [deletingLesson, setDeletingLesson] = useState<Lesson | null>(null);
+  const [replaceLesson, setReplaceLesson] = useState<AdminLesson | null>(null);
+  const [editingLesson, setEditingLesson] = useState<AdminLesson | null>(null);
+  const [previewLesson, setPreviewLesson] = useState<AdminLesson | null>(null);
+  const [deletingLesson, setDeletingLesson] = useState<AdminLesson | null>(null);
 
-  const rawLessons = data?.lessons;
+  const rawLessons = lessonsData?.items;
   const serverLessons = useMemo(() => {
     if (!rawLessons) return [];
     return [...rawLessons].sort((a, b) => a.sortOrder - b.sortOrder);
@@ -83,17 +104,23 @@ export default function AdminCategoryDetailPage() {
 
   const orderedLessons = optimisticLessons ?? serverLessons;
 
-  if (isLoading) {
+  if (categoryLoading || lessonsLoading) {
     return <CardGridSkeleton count={3} />;
   }
 
-  if (isError || !data) {
-    return <ErrorState description={getErrorMessage(error)} onRetry={() => void refetch()} />;
+  if (categoryError || lessonsError || !category) {
+    return (
+      <ErrorState
+        description={getErrorMessage(categoryErrObj ?? lessonsErrObj)}
+        onRetry={() => {
+          void refetchCategory();
+          void refetchLessons();
+        }}
+      />
+    );
   }
 
-  const { category } = data;
-
-  const commitReorder = async (nextLessons: Lesson[], previousLessons: Lesson[]) => {
+  const commitReorder = async (nextLessons: AdminLesson[], previousLessons: AdminLesson[]) => {
     setOptimisticLessons(nextLessons);
     try {
       await reorderMutation.mutateAsync(nextLessons.map((l) => l.id));
@@ -126,11 +153,7 @@ export default function AdminCategoryDetailPage() {
     }
   };
 
-  const handleUpdateCategory = async (values: {
-    title: string;
-    description: string | null;
-    coverImageUrl: string | null;
-  }) => {
+  const handleUpdateCategory = async (values: CategoryFormSubmitValues) => {
     try {
       await updateCategoryMutation.mutateAsync(values);
       toast.success('Bo‘lim yangilandi', values.title);
@@ -140,11 +163,15 @@ export default function AdminCategoryDetailPage() {
     }
   };
 
-  const handleRetryProcessing = async (lesson: Lesson) => {
+  const handleRetryProcessing = async (lesson: AdminLesson) => {
+    const failedAssetId =
+      lesson.pendingMediaAsset?.processingStatus === 'FAILED'
+        ? lesson.pendingMediaAsset.id
+        : lesson.mediaAsset.id;
     try {
-      await retryMediaProcessingApi(lesson.id);
+      await retryMediaProcessingApi(failedAssetId);
       toast.success('Qayta ishlash boshlandi', lesson.title);
-      void refetch();
+      void refetchLessons();
     } catch (err) {
       toast.error('Xatolik', getErrorMessage(err));
     }
@@ -153,9 +180,7 @@ export default function AdminCategoryDetailPage() {
   const handleUpdateLesson = async (values: {
     title: string;
     description: string | null;
-    durationSeconds: number;
-    thumbnailUrl: string | null;
-    isPublished: boolean;
+    status: PublicationStatus;
   }) => {
     if (!editingLesson) return;
     try {
@@ -170,14 +195,17 @@ export default function AdminCategoryDetailPage() {
     }
   };
 
-  const handleToggleLessonPublish = async (lesson: Lesson) => {
+  const handleToggleLessonPublish = async (lesson: AdminLesson) => {
+    const nextStatus: PublicationStatus = lesson.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
     try {
       const updated = await togglePublishMutation.mutateAsync({
         lessonId: lesson.id,
-        isPublished: !lesson.isPublished,
+        status: nextStatus,
       });
       toast.success(
-        updated.isPublished ? 'Videodars nashr qilindi' : 'Videodars qoralamaga qaytarildi',
+        updated.status === 'PUBLISHED'
+          ? 'Videodars nashr qilindi'
+          : 'Videodars qoralamaga qaytarildi',
         updated.title,
       );
     } catch (err) {
@@ -196,9 +224,10 @@ export default function AdminCategoryDetailPage() {
     }
   };
 
+  const categoryPublished = category.status === 'PUBLISHED';
+
   return (
     <div className="space-y-6">
-      {/* Header */}
       <Card>
         <CardContent className="space-y-4 pt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -229,8 +258,8 @@ export default function AdminCategoryDetailPage() {
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-2xl font-bold text-text-primary">{category.title}</h2>
-              <Badge variant={category.isPublished ? 'success' : 'secondary'}>
-                {category.isPublished ? 'Nashr qilingan' : 'Qoralama'}
+              <Badge variant={categoryPublished ? 'success' : 'secondary'}>
+                {categoryPublished ? 'Nashr qilingan' : 'Qoralama'}
               </Badge>
               <Badge variant="outline">{orderedLessons.length} ta videodars</Badge>
             </div>
@@ -241,7 +270,6 @@ export default function AdminCategoryDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Lessons List */}
       {orderedLessons.length === 0 ? (
         <EmptyState
           title="Bu bo‘limda hali videodarslar yo‘q"
@@ -260,193 +288,197 @@ export default function AdminCategoryDetailPage() {
             klaviaturada Yuqoriga/Pastga strelkalaridan) foydalaning.
           </p>
 
-          {orderedLessons.map((lesson, index) => (
-            <Card
-              key={lesson.id}
-              draggable
-              onDragStart={() => setDraggedLessonId(lesson.id)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => handleDropOnLesson(lesson.id)}
-              onDragEnd={() => setDraggedLessonId(null)}
-              className={cn(
-                'transition-colors',
-                draggedLessonId === lesson.id && 'border-primary bg-primary-light/30',
-              )}
-            >
-              <CardContent className="flex flex-col gap-4 pt-5 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex min-w-0 items-start gap-3">
-                  {/* Drag + Keyboard reorder handle */}
-                  <div className="flex flex-col items-center gap-1 pt-0.5">
-                    <button
-                      type="button"
-                      aria-label={`${lesson.title} darsini tartiblash (Yuqori/Past strelka)`}
-                      onKeyDown={(e) => {
-                        if (e.key === 'ArrowUp') {
-                          e.preventDefault();
-                          handleStepMove(lesson.id, 'up');
-                        } else if (e.key === 'ArrowDown') {
-                          e.preventDefault();
-                          handleStepMove(lesson.id, 'down');
-                        }
-                      }}
-                      className="flex h-8 w-8 cursor-grab items-center justify-center rounded-md border border-border bg-surface-muted text-text-secondary hover:text-text-primary active:cursor-grabbing"
-                    >
-                      <GripVertical className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <span className="text-[11px] font-semibold text-text-secondary">
-                      #{lesson.sortOrder}
-                    </span>
-                  </div>
+          {orderedLessons.map((lesson, index) => {
+            const isLessonPublished = lesson.status === 'PUBLISHED';
+            const processingStatus = lesson.mediaAsset.processingStatus;
+            const isReady = processingStatus === 'READY';
+            const isFailed =
+              processingStatus === 'FAILED' ||
+              lesson.pendingMediaAsset?.processingStatus === 'FAILED';
 
-                  {/* Thumbnail */}
-                  <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] border border-border bg-primary-light/60">
-                    {lesson.thumbnailUrl ? (
-                      <img
-                        src={lesson.thumbnailUrl}
-                        alt={lesson.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <Film className="h-6 w-6 text-primary-text" aria-hidden="true" />
-                    )}
-                  </div>
-
-                  {/* Lesson metadata */}
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-bold text-text-primary">{lesson.title}</h3>
-                      <Badge variant={lesson.isPublished ? 'success' : 'secondary'}>
-                        {lesson.isPublished ? 'Nashr qilingan' : 'Qoralama'}
-                      </Badge>
-                      <Badge
-                        variant={
-                          lesson.processingStatus === 'READY'
-                            ? 'success'
-                            : lesson.processingStatus === 'PROCESSING'
-                              ? 'warning'
-                              : 'danger'
-                        }
+            return (
+              <Card
+                key={lesson.id}
+                draggable
+                onDragStart={() => setDraggedLessonId(lesson.id)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => handleDropOnLesson(lesson.id)}
+                onDragEnd={() => setDraggedLessonId(null)}
+                className={cn(
+                  'transition-colors',
+                  draggedLessonId === lesson.id && 'border-primary bg-primary-light/30',
+                )}
+              >
+                <CardContent className="flex flex-col gap-4 pt-5 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="flex flex-col items-center gap-1 pt-0.5">
+                      <button
+                        type="button"
+                        aria-label={`${lesson.title} darsini tartiblash (Yuqori/Past strelka)`}
+                        onKeyDown={(e) => {
+                          if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            handleStepMove(lesson.id, 'up');
+                          } else if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            handleStepMove(lesson.id, 'down');
+                          }
+                        }}
+                        className="flex h-8 w-8 cursor-grab items-center justify-center rounded-md border border-border bg-surface-muted text-text-secondary hover:text-text-primary active:cursor-grabbing"
                       >
-                        {lesson.processingStatus === 'READY'
-                          ? 'Tayyor'
-                          : lesson.processingStatus === 'PROCESSING'
-                            ? 'Qayta ishlanmoqda'
-                            : 'Xatolik'}
-                      </Badge>
+                        <GripVertical className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <span className="text-[11px] font-semibold text-text-secondary">
+                        #{lesson.sortOrder}
+                      </span>
                     </div>
-                    <p className="line-clamp-2 text-xs leading-relaxed text-text-secondary">
-                      {lesson.description ?? 'Izoh kiritilmagan.'}
-                    </p>
-                    <p className="text-xs font-medium text-text-secondary">
-                      Davomiyligi: {formatDuration(lesson.durationSeconds)}
-                    </p>
-                  </div>
-                </div>
 
-                {/* Actions */}
-                <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    disabled={index === 0 || reorderMutation.isPending}
-                    aria-label={`${lesson.title} ni yuqoriga siljitish`}
-                    onClick={() => handleStepMove(lesson.id, 'up')}
-                  >
-                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    disabled={index === orderedLessons.length - 1 || reorderMutation.isPending}
-                    aria-label={`${lesson.title} ni pastga siljitish`}
-                    onClick={() => handleStepMove(lesson.id, 'down')}
-                  >
-                    <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setPreviewLesson(lesson)}
-                  >
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                    Ko‘rish
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={
-                      lesson.processingStatus !== 'READY' || togglePublishMutation.isPending
-                    }
-                    title={
-                      lesson.processingStatus !== 'READY'
-                        ? 'Video tayyor bo‘lmaguncha nashr qilib bo‘lmaydi'
-                        : undefined
-                    }
-                    onClick={() => void handleToggleLessonPublish(lesson)}
-                  >
-                    {lesson.isPublished ? (
-                      <>
-                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                        Nashrdan olish
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        Nashr qilish
-                      </>
-                    )}
-                  </Button>
-                  {lesson.processingStatus === 'FAILED' ? (
+                    <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] border border-border bg-primary-light/60">
+                      <AuthenticatedImage
+                        apiPath={isReady ? `/learning/lessons/${lesson.id}/thumbnail` : null}
+                        alt={lesson.title}
+                        className="h-full w-full object-cover"
+                        fallback={<Film className="h-6 w-6 text-primary-text" aria-hidden="true" />}
+                      />
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-bold text-text-primary">{lesson.title}</h3>
+                        <Badge variant={isLessonPublished ? 'success' : 'secondary'}>
+                          {isLessonPublished ? 'Nashr qilingan' : 'Qoralama'}
+                        </Badge>
+                        <Badge
+                          variant={
+                            processingStatus === 'READY'
+                              ? 'success'
+                              : processingStatus === 'FAILED'
+                                ? 'danger'
+                                : 'warning'
+                          }
+                        >
+                          {processingStatus === 'READY'
+                            ? 'Tayyor'
+                            : processingStatus === 'FAILED'
+                              ? 'Xatolik'
+                              : `Qayta ishlanmoqda (${lesson.mediaAsset.processingProgress}%)`}
+                        </Badge>
+                        {lesson.pendingMediaAsset ? (
+                          <Badge variant="warning">
+                            Yangi video:{' '}
+                            {lesson.pendingMediaAsset.processingStatus === 'FAILED'
+                              ? 'Xatolik'
+                              : `${lesson.pendingMediaAsset.processingProgress}%`}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <p className="line-clamp-2 text-xs leading-relaxed text-text-secondary">
+                        {lesson.description ?? 'Izoh kiritilmagan.'}
+                      </p>
+                      <p className="text-xs font-medium text-text-secondary">
+                        Davomiyligi: {formatDuration(lesson.mediaAsset.durationSeconds ?? 0)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      disabled={index === 0 || reorderMutation.isPending}
+                      aria-label={`${lesson.title} ni yuqoriga siljitish`}
+                      onClick={() => handleStepMove(lesson.id, 'up')}
+                    >
+                      <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      disabled={index === orderedLessons.length - 1 || reorderMutation.isPending}
+                      aria-label={`${lesson.title} ni pastga siljitish`}
+                      onClick={() => handleStepMove(lesson.id, 'down')}
+                    >
+                      <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setPreviewLesson(lesson)}
+                    >
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      Ko‘rish
+                    </Button>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => void handleRetryProcessing(lesson)}
+                      disabled={!isReady || togglePublishMutation.isPending}
+                      title={
+                        !isReady ? 'Video tayyor bo‘lmaguncha nashr qilib bo‘lmaydi' : undefined
+                      }
+                      onClick={() => void handleToggleLessonPublish(lesson)}
                     >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      Qayta ishlash
+                      {isLessonPublished ? (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          Nashrdan olish
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          Nashr qilish
+                        </>
+                      )}
                     </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setReplaceLesson(lesson)}
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Videoni almashtirish
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setEditingLesson(lesson)}
-                  >
-                    <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Tahrirlash
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`${lesson.title} ni o‘chirish`}
-                    onClick={() => setDeletingLesson(lesson)}
-                  >
-                    <Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                    {isFailed ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void handleRetryProcessing(lesson)}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        Qayta ishlash
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setReplaceLesson(lesson)}
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Videoni almashtirish
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditingLesson(lesson)}
+                    >
+                      <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Tahrirlash
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`${lesson.title} ni o‘chirish`}
+                      onClick={() => setDeletingLesson(lesson)}
+                    >
+                      <Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
-      {/* Edit Category Dialog */}
       <CategoryFormDialog
         open={editCategoryOpen}
         onOpenChange={setEditCategoryOpen}
@@ -455,7 +487,6 @@ export default function AdminCategoryDetailPage() {
         onSubmitValues={handleUpdateCategory}
       />
 
-      {/* Video Upload Dialog (New Upload & Video Replacement) */}
       <VideoUploadDialog
         open={uploadDialogOpen || Boolean(replaceLesson)}
         onOpenChange={(open) => {
@@ -466,11 +497,10 @@ export default function AdminCategoryDetailPage() {
         }}
         categories={categoriesData?.items ?? [category]}
         defaultCategoryId={category.id}
-        nextSortOrder={orderedLessons.length + 1}
+        nextSortOrder={orderedLessons.length}
         replaceLesson={replaceLesson}
       />
 
-      {/* Edit Lesson Dialog */}
       <LessonFormDialog
         open={Boolean(editingLesson)}
         onOpenChange={(open) => {
@@ -481,10 +511,8 @@ export default function AdminCategoryDetailPage() {
         onSubmitValues={handleUpdateLesson}
       />
 
-      {/* Preview Dialog */}
       <LessonPreviewDialog lesson={previewLesson} onClose={() => setPreviewLesson(null)} />
 
-      {/* Delete Lesson Confirmation */}
       <ConfirmDialog
         open={Boolean(deletingLesson)}
         onOpenChange={(open) => {

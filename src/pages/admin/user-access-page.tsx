@@ -11,6 +11,7 @@ import {
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { UserAccess } from '@/entities/permission/model/types';
+import { getUserAccessApi } from '@/features/permission-management/api/permission-api';
 import {
   areUserAccessEqual,
   clearAllAccessSelections,
@@ -23,10 +24,12 @@ import {
   type PermissionTreeCategory,
 } from '@/features/permission-management/model/permission-tree';
 import {
+  usePermissionTreeQuery,
   useUpdateUserAccessMutation,
   useUserAccessQuery,
 } from '@/features/permission-management/model/use-permissions';
 import { PermissionTreeView } from '@/features/permission-management/ui/permission-tree-view';
+import { useUserDetailQuery } from '@/features/user-management/model/use-users';
 import { ApiError, getErrorMessage } from '@/shared/api/errors';
 import { ROUTES } from '@/shared/constants/routes';
 import { formatUzPhoneDisplay, getInitials } from '@/shared/lib/format';
@@ -52,7 +55,28 @@ export default function AdminUserAccessPage() {
   const { userId = '' } = useParams();
   const toast = useToast();
 
-  const { data, isLoading, isError, error, refetch } = useUserAccessQuery(userId);
+  const {
+    data: targetUser,
+    isLoading: userLoading,
+    isError: userError,
+    error: userErrObj,
+    refetch: refetchUser,
+  } = useUserDetailQuery(userId);
+  const {
+    data: serverAccess,
+    isLoading: accessLoading,
+    isError: accessError,
+    error: accessErrObj,
+    refetch: refetchAccess,
+  } = useUserAccessQuery(userId);
+  const {
+    data: rawTree,
+    isLoading: treeLoading,
+    isError: treeError,
+    error: treeErrObj,
+    refetch: refetchTree,
+  } = usePermissionTreeQuery();
+
   const saveMutation = useUpdateUserAccessMutation(userId);
 
   const [draftState, setDraftState] = useState<{
@@ -67,14 +91,11 @@ export default function AdminUserAccessPage() {
   } | null>(null);
   const [conflictAccess, setConflictAccess] = useState<UserAccess | null>(null);
 
-  const serverAccess = data?.access ?? null;
-  const rawTree = data?.tree;
   const tree = useMemo(() => rawTree ?? [], [rawTree]);
-  const targetUser = data?.user ?? null;
 
   const activeAccess: UserAccess | null = useMemo(() => {
     if (!serverAccess) return null;
-    if (draftState && draftState.baseVersion === serverAccess.version) {
+    if (draftState) {
       return draftState.access;
     }
     return serverAccess;
@@ -95,7 +116,7 @@ export default function AdminUserAccessPage() {
     return computeAccessSummary(activeAccess, tree);
   }, [activeAccess, tree]);
 
-  if (isLoading) {
+  if (userLoading || accessLoading || treeLoading) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-24 w-full" />
@@ -105,16 +126,24 @@ export default function AdminUserAccessPage() {
     );
   }
 
-  if (isError || !data || !targetUser || !serverAccess || !activeAccess) {
-    return <ErrorState description={getErrorMessage(error)} onRetry={() => void refetch()} />;
+  if (userError || accessError || treeError || !targetUser || !serverAccess || !activeAccess) {
+    return (
+      <ErrorState
+        description={getErrorMessage(userErrObj ?? accessErrObj ?? treeErrObj)}
+        onRetry={() => {
+          void refetchUser();
+          void refetchAccess();
+          void refetchTree();
+        }}
+      />
+    );
   }
 
   const hasUnsavedChanges = !areUserAccessEqual(activeAccess, serverAccess);
 
   const updateDraft = (updater: (prev: UserAccess) => UserAccess) => {
     setDraftState((prev) => {
-      const current =
-        prev && prev.baseVersion === serverAccess.version ? prev.access : serverAccess;
+      const current = prev ? prev.access : serverAccess;
       return {
         baseVersion: serverAccess.version,
         access: updater(current),
@@ -123,7 +152,7 @@ export default function AdminUserAccessPage() {
   };
 
   const handleToggleGlobal = () => {
-    updateDraft((prev) => setGlobalAllMode(prev, prev.mode !== 'ALL'));
+    updateDraft((prev) => setGlobalAllMode(prev, prev.accessMode !== 'ALL'));
   };
 
   const handleSwitchToSelected = () => {
@@ -131,7 +160,7 @@ export default function AdminUserAccessPage() {
   };
 
   const handleToggleCategory = (category: PermissionTreeCategory) => {
-    if (activeAccess.mode === 'ALL') {
+    if (activeAccess.accessMode === 'ALL') {
       toast.showToast({
         title: 'ALL rejimi faol',
         description:
@@ -144,7 +173,7 @@ export default function AdminUserAccessPage() {
   };
 
   const handleToggleLesson = (category: PermissionTreeCategory, lessonId: string) => {
-    if (activeAccess.mode === 'ALL') {
+    if (activeAccess.accessMode === 'ALL') {
       toast.showToast({
         title: 'ALL rejimi faol',
         description:
@@ -172,7 +201,7 @@ export default function AdminUserAccessPage() {
   const handleSave = async (overrideVersion?: number) => {
     const payload: UserAccess = {
       ...activeAccess,
-      version: overrideVersion ?? serverAccess.version,
+      version: overrideVersion ?? activeAccess.version,
     };
 
     try {
@@ -185,10 +214,12 @@ export default function AdminUserAccessPage() {
       );
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        const latest = err.payload?.currentAccess as UserAccess | undefined;
-        if (latest) {
+        try {
+          const latest = await getUserAccessApi(userId);
           setConflictAccess(latest);
           return;
+        } catch {
+          void refetchAccess();
         }
       }
       toast.error('Saqlashda xatolik', getErrorMessage(err));
@@ -211,9 +242,21 @@ export default function AdminUserAccessPage() {
     });
   };
 
+  const statusLabel =
+    targetUser.status === 'ACTIVE'
+      ? 'Faol'
+      : targetUser.status === 'BLOCKED'
+        ? 'Bloklangan'
+        : 'Arxivlangan';
+  const statusVariant =
+    targetUser.status === 'ACTIVE'
+      ? 'success'
+      : targetUser.status === 'BLOCKED'
+        ? 'danger'
+        : 'secondary';
+
   return (
     <div className="space-y-5 pb-24">
-      {/* Back button */}
       <div>
         <Button asChild variant="outline" size="sm">
           <Link to={ROUTES.ADMIN_USERS}>
@@ -223,7 +266,6 @@ export default function AdminUserAccessPage() {
         </Button>
       </div>
 
-      {/* User Header Card */}
       <Card>
         <CardContent className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
@@ -235,9 +277,7 @@ export default function AdminUserAccessPage() {
                 <h2 className="text-lg font-bold text-text-primary">
                   {targetUser.firstName} {targetUser.lastName}
                 </h2>
-                <Badge variant={targetUser.status === 'ACTIVE' ? 'success' : 'danger'}>
-                  {targetUser.status === 'ACTIVE' ? 'Faol' : 'Bloklangan'}
-                </Badge>
+                <Badge variant={statusVariant}>{statusLabel}</Badge>
               </div>
               <p className="font-mono text-xs text-text-secondary">
                 {formatUzPhoneDisplay(targetUser.phone)}
@@ -246,8 +286,8 @@ export default function AdminUserAccessPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={activeAccess.mode === 'ALL' ? 'default' : 'outline'}>
-              Rejim: {activeAccess.mode === 'ALL' ? 'ALL (Barchasi)' : 'SELECTED (Tanlangan)'}
+            <Badge variant={activeAccess.accessMode === 'ALL' ? 'default' : 'outline'}>
+              Rejim: {activeAccess.accessMode === 'ALL' ? 'ALL (Barchasi)' : 'SELECTED (Tanlangan)'}
             </Badge>
             <Badge variant="secondary">Bo‘limlar: {summary.selectedCategoriesCount}</Badge>
             <Badge variant="secondary">Videolar: {summary.accessibleLessonsCount}</Badge>
@@ -255,14 +295,13 @@ export default function AdminUserAccessPage() {
         </CardContent>
       </Card>
 
-      {/* ALL Mode Explicit Switch Banner */}
-      {activeAccess.mode === 'ALL' ? (
+      {activeAccess.accessMode === 'ALL' ? (
         <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-primary/40 bg-primary-light/60 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" aria-hidden="true" />
             <div className="space-y-0.5">
               <p className="text-sm font-semibold text-text-primary">
-                Hozir «Hammasini tanlash» (ALL) rejimi yoqilgan
+                Hozir &laquo;Hammasini tanlash&raquo; (ALL) rejimi yoqilgan
               </p>
               <p className="text-xs text-text-secondary">
                 Foydalanuvchi barcha mavjud va kelajakda qo‘shiladigan nashr qilingan videolarni
@@ -283,7 +322,6 @@ export default function AdminUserAccessPage() {
         </div>
       ) : null}
 
-      {/* Tree Toolbar */}
       <Card>
         <CardContent className="flex flex-col gap-3 pt-5 md:flex-row md:items-center md:justify-between">
           <div className="relative flex-1 md:max-w-sm">
@@ -333,7 +371,6 @@ export default function AdminUserAccessPage() {
         </CardContent>
       </Card>
 
-      {/* Hierarchical ARIA Tree */}
       <PermissionTreeView
         access={activeAccess}
         categories={tree}
@@ -345,7 +382,6 @@ export default function AdminUserAccessPage() {
         onToggleLesson={handleToggleLesson}
       />
 
-      {/* Sticky Bottom Action Bar */}
       <div className="sticky bottom-3 z-20 rounded-[var(--radius-card)] border border-border bg-surface/95 p-4 shadow-[var(--shadow-popover)] backdrop-blur-xs">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -382,7 +418,6 @@ export default function AdminUserAccessPage() {
         </div>
       </div>
 
-      {/* Category Split Warning Dialog */}
       <ConfirmDialog
         open={Boolean(splitPrompt)}
         onOpenChange={(open) => {
@@ -396,7 +431,6 @@ export default function AdminUserAccessPage() {
         onConfirm={handleConfirmCategorySplit}
       />
 
-      {/* Version Conflict Dialog */}
       <Dialog
         open={Boolean(conflictAccess)}
         onOpenChange={(open) => {
@@ -421,7 +455,7 @@ export default function AdminUserAccessPage() {
               onClick={() => {
                 setConflictAccess(null);
                 setDraftState(null);
-                void refetch();
+                void refetchAccess();
               }}
             >
               Serverdan yangilash

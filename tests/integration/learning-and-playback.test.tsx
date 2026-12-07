@@ -7,9 +7,8 @@ import { LearningLayout } from '@/app/layouts/learning-layout';
 import { RequireAuth } from '@/app/router/route-guards';
 import { AuthProvider } from '@/features/authentication/model/auth-context';
 import {
-  createPlaybackSessionApi,
   getLessonForPlayerApi,
-  refreshPlaybackSessionApi,
+  requestPlaybackSessionApi,
   saveLessonProgressApi,
 } from '@/features/video-playback/api/playback-api';
 import { issueMockToken, mockDb } from '@/mocks/db';
@@ -58,18 +57,15 @@ function renderUserPortal(initialPath: string, userId = 'usr-user-1') {
 
 describe('User Learning Portal, Protected Playback & Read-Only Profile (MSW)', () => {
   it('filters USER dashboard and category detail to permitted PUBLISHED+READY lessons only', async () => {
-    // usr-user-1 has cat-1 (3 READY published + 1 PROCESSING), plus les-201, les-202 (cat-2)
     renderUserPortal('/learning', 'usr-user-1');
 
     expect(await screen.findByText('Assalomu alaykum, Madina!')).toBeInTheDocument();
     expect(await screen.findByText('Oyoq massaji')).toBeInTheDocument();
     expect(screen.getByText('Qo‘l va bilak massaji')).toBeInTheDocument();
 
-    // Unpermitted cat-3 and draft cat-4 must NOT appear
     expect(screen.queryByText('Bel va umurtqa massaji')).not.toBeInTheDocument();
     expect(screen.queryByText('Bo‘yin va yelka massaji')).not.toBeInTheDocument();
 
-    // Navigate into cat-1 and confirm PROCESSING les-104 is hidden
     fireEvent.click(screen.getAllByRole('link', { name: /Darsliklarni ko‘rish/i })[0]!);
     expect(await screen.findByText('Oyoq panjasi massaji asoslari')).toBeInTheDocument();
     expect(screen.queryByText('Oyoq bo‘g‘imlari mobilizatsiyasi')).not.toBeInTheDocument();
@@ -81,20 +77,18 @@ describe('User Learning Portal, Protected Playback & Read-Only Profile (MSW)', (
     expect(await screen.findByText('Videodars mavjud emas')).toBeInTheDocument();
     expect(screen.queryByText('Bel massaji asoslari va xavfsizlik')).not.toBeInTheDocument();
 
-    await expect(getLessonForPlayerApi('les-301')).rejects.toMatchObject({ status: 403 });
-    await expect(createPlaybackSessionApi('les-301')).rejects.toMatchObject({ status: 403 });
-    // Draft lesson les-401 must also be rejected
-    await expect(getLessonForPlayerApi('les-401')).rejects.toMatchObject({ status: 403 });
+    await expect(getLessonForPlayerApi('les-301')).rejects.toMatchObject({ status: 404 });
+    await expect(requestPlaybackSessionApi('les-301')).rejects.toMatchObject({ status: 404 });
+    await expect(getLessonForPlayerApi('les-401')).rejects.toMatchObject({ status: 404 });
   });
 
-  it('rejects playback refresh when permission is revoked and handles playback retry on network error', async () => {
+  it('rejects playback renewal when permission is revoked and handles playback retry on network error', async () => {
     const learner = mockDb.users.find((u) => u.id === 'usr-user-1')!;
     setAccessToken(issueMockToken(learner.id));
 
-    const session = await createPlaybackSessionApi('les-101');
-    expect(session.streamUrl).toContain('/api/mock-media/les-101');
+    const session = await requestPlaybackSessionApi('les-101');
+    expect(session.streamUrl).toContain('/api/v1/playback/les-101');
 
-    // Revoke access in mock DB
     mockDb.permissions.set('usr-user-1', {
       mode: 'SELECTED',
       categoryIds: [],
@@ -102,12 +96,11 @@ describe('User Learning Portal, Protected Playback & Read-Only Profile (MSW)', (
       version: 2,
     });
 
-    await expect(refreshPlaybackSessionApi('les-101', session.sessionId)).rejects.toMatchObject({
-      status: 403,
-      code: 'PERMISSION_REVOKED',
+    await expect(requestPlaybackSessionApi('les-101')).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
     });
 
-    // Restore access and test player error + retry UI
     mockDb.permissions.set('usr-user-1', {
       mode: 'SELECTED',
       categoryIds: ['cat-1'],
@@ -117,17 +110,17 @@ describe('User Learning Portal, Protected Playback & Read-Only Profile (MSW)', (
 
     let failFirst = true;
     server.use(
-      http.post('/api/learning/lessons/les-101/playback-session', () => {
+      http.post('*/api/v1/learning/lessons/les-101/playback', () => {
         if (failFirst) {
           failFirst = false;
           return HttpResponse.json({ message: 'Tarmoq xatoligi' }, { status: 500 });
         }
         return HttpResponse.json({
-          sessionId: 'pbs-retry',
-          streamUrl: '/api/mock-media/les-101?session=pbs-retry',
-          streamType: 'mp4',
-          expiresAt: new Date(Date.now() + 60_000).toISOString(),
-          refreshBeforeSeconds: 10,
+          data: {
+            url: '/api/v1/playback/les-101/master.m3u8?token=retry',
+            expiresIn: 120,
+          },
+          meta: {},
         });
       }),
     );
@@ -147,14 +140,10 @@ describe('User Learning Portal, Protected Playback & Read-Only Profile (MSW)', (
     setAccessToken(issueMockToken(learner.id));
 
     const detail = await getLessonForPlayerApi('les-101');
-    expect(detail.progress?.positionSeconds).toBe(245);
+    expect(detail.progress[0]?.watchedSeconds).toBe(245);
 
-    const updated = await saveLessonProgressApi('les-101', {
-      positionSeconds: 500,
-      durationSeconds: 745,
-      completed: false,
-    });
-    expect(updated.progress.positionSeconds).toBe(500);
+    const updated = await saveLessonProgressApi('les-101', 500);
+    expect(updated.watchedSeconds).toBe(500);
     expect(mockDb.progress.get('usr-user-1:les-101')?.positionSeconds).toBe(500);
   });
 

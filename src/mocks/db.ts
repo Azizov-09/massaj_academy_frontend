@@ -1,8 +1,8 @@
-import type { Category } from '@/entities/category/model/types';
-import type { Lesson } from '@/entities/lesson/model/types';
-import type { RecentActivityItem } from '@/entities/media/model/types';
-import type { UserAccess } from '@/entities/permission/model/types';
-import type { AuthUser, UserRecord } from '@/entities/user/model/types';
+import type { Category } from '@/mocks/legacy-types';
+import type { Lesson } from '@/mocks/legacy-types';
+import type { RecentActivityItem } from '@/mocks/legacy-types';
+import type { UserAccess } from '@/mocks/legacy-types';
+import type { AuthUser, UserRecord } from '@/mocks/legacy-types';
 
 export interface MockUserEntry extends UserRecord {
   password: string;

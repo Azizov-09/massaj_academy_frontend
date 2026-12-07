@@ -1,7 +1,12 @@
 import { ShieldCheck } from 'lucide-react';
 import { useLearningProfileQuery } from '@/features/learning-progress/model/use-learning';
 import { getErrorMessage } from '@/shared/api/errors';
-import { formatUzPhoneDisplay, getInitials } from '@/shared/lib/format';
+import {
+  formatUzDate,
+  formatUzDateTime,
+  formatUzPhoneDisplay,
+  getInitials,
+} from '@/shared/lib/format';
 import {
   Badge,
   Card,
@@ -14,7 +19,7 @@ import {
 } from '@/shared/ui';
 
 export default function UserProfilePage() {
-  const { data, isLoading, isError, error, refetch } = useLearningProfileQuery();
+  const { data: profile, isLoading, isError, error, refetch } = useLearningProfileQuery();
 
   if (isLoading) {
     return (
@@ -27,11 +32,18 @@ export default function UserProfilePage() {
     );
   }
 
-  if (isError || !data) {
+  if (isError || !profile) {
     return <ErrorState description={getErrorMessage(error)} onRetry={() => void refetch()} />;
   }
 
-  const { profile } = data;
+  const statusLabel =
+    profile.status === 'ACTIVE'
+      ? 'Faol'
+      : profile.status === 'BLOCKED'
+        ? 'Bloklangan'
+        : 'Arxivlangan';
+  const statusVariant =
+    profile.status === 'ACTIVE' ? 'success' : profile.status === 'BLOCKED' ? 'danger' : 'secondary';
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -45,9 +57,7 @@ export default function UserProfilePage() {
               <CardTitle>
                 {profile.firstName} {profile.lastName}
               </CardTitle>
-              <Badge variant={profile.status === 'ACTIVE' ? 'success' : 'danger'}>
-                {profile.status === 'ACTIVE' ? 'Faol' : 'Bloklangan'}
-              </Badge>
+              <Badge variant={statusVariant}>{statusLabel}</Badge>
             </div>
             <CardDescription>Faqat ko‘rish uchun mo‘ljallangan shaxsiy profil</CardDescription>
           </div>
@@ -69,16 +79,21 @@ export default function UserProfilePage() {
             </p>
           </div>
           <div>
-            <p className="text-xs text-text-secondary">Account status</p>
+            <p className="text-xs text-text-secondary">Ruxsat rejimi</p>
             <p className="mt-1 text-sm font-semibold text-text-primary">
-              {profile.status === 'ACTIVE' ? 'Faol' : 'Bloklangan'}
+              {profile.accessMode === 'ALL' ? 'Barcha darsliklar' : 'Tanlangan darsliklar'}
             </p>
           </div>
-          <div className="sm:col-span-2">
-            <p className="text-xs text-text-secondary">Biriktirilgan darsliklar soni</p>
+          <div>
+            <p className="text-xs text-text-secondary">Oxirgi kirish</p>
             <p className="mt-1 text-sm font-semibold text-text-primary">
-              {profile.assignedLessonsCount} ta videodars ({profile.assignedCategoriesCount} ta
-              bo‘limda)
+              {profile.lastLoginAt ? formatUzDateTime(profile.lastLoginAt) : 'Joriy sessiya'}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-text-secondary">Ro‘yxatdan o‘tgan sana</p>
+            <p className="mt-1 text-sm font-semibold text-text-primary">
+              {formatUzDate(profile.createdAt)}
             </p>
           </div>
         </CardContent>

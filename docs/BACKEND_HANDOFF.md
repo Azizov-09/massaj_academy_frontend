@@ -1,5 +1,7 @@
 # Backend Handoff Guide — MASSAJ ACADEMY Frontend
 
+> Historical mock handoff. Real contract mappings and current startup/verification instructions are in [REAL_API_INTEGRATION.md](REAL_API_INTEGRATION.md). Use the generated real OpenAPI contract for new integration work.
+
 Ushbu hujjat frontend jamoasi tomonidan ishlab chiqilgan barcha API adapterlari, kutilayotgan backend kontraktlari va real integratsiyaga o‘tish tartibini jamlaydi.
 
 > **Muhim:** Hozirgi bosqichda frontend **MSW mock rejimida** ishlaydi. Real backend integratsiyasi hali bajarilmagan. Mock authorization va upload progress simulyatsiyalari production xavfsizligi sifatida qaralmasligi kerak.

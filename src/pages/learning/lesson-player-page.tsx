@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { Link, useParams } from 'react-router';
+import { useLearningCategoryDetailQuery } from '@/features/learning-progress/model/use-learning';
 import {
   useLessonPlayerQuery,
   useThrottledLessonProgress,
@@ -27,7 +28,8 @@ const LazyProtectedVideoPlayer = lazy(() =>
 
 export default function LessonPlayerPage() {
   const { lessonId = '' } = useParams();
-  const { data, isLoading, isError, error, refetch } = useLessonPlayerQuery(lessonId);
+  const { data: lesson, isLoading, isError, error, refetch } = useLessonPlayerQuery(lessonId);
+  const { data: categoryData } = useLearningCategoryDetailQuery(lesson?.categoryId ?? '');
   const { reportProgress } = useThrottledLessonProgress(lessonId);
 
   if (isLoading) {
@@ -45,7 +47,7 @@ export default function LessonPlayerPage() {
     );
   }
 
-  if (isError || !data) {
+  if (isError || !lesson) {
     if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
       return (
         <Card className="mx-auto max-w-lg text-center">
@@ -68,7 +70,12 @@ export default function LessonPlayerPage() {
     return <ErrorState description={getErrorMessage(error)} onRetry={() => void refetch()} />;
   }
 
-  const { lesson, category, siblings, progress } = data;
+  const category = categoryData?.category;
+  const siblings = categoryData?.lessons ?? [lesson];
+  const latestProgress = lesson.progress[0] ?? null;
+  const isCompleted = Boolean(latestProgress?.completedAt);
+  const initialResumeSeconds = latestProgress && !isCompleted ? latestProgress.watchedSeconds : 0;
+
   const currentIndex = siblings.findIndex((item) => item.id === lesson.id);
   const prevLesson = currentIndex > 0 ? siblings[currentIndex - 1] : null;
   const nextLesson =
@@ -78,21 +85,21 @@ export default function LessonPlayerPage() {
     <div className="space-y-5">
       <div>
         <Button asChild variant="outline" size="sm">
-          <Link to={`/learning/categories/${category.id}`}>
+          <Link to={`/learning/categories/${lesson.categoryId}`}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            {category.title} bo‘limiga qaytish
+            {category ? `${category.title} bo‘limiga qaytish` : 'Bo‘limga qaytish'}
           </Link>
         </Button>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Main Video Column */}
         <div className="space-y-4 lg:col-span-8">
           <Suspense fallback={<Skeleton className="aspect-video w-full" />}>
             <LazyProtectedVideoPlayer
               key={lesson.id}
               lessonId={lesson.id}
-              initialResumeSeconds={progress?.completed ? 0 : (progress?.positionSeconds ?? 0)}
+              mode="learning"
+              initialResumeSeconds={initialResumeSeconds}
               onProgressUpdate={reportProgress}
             />
           </Suspense>
@@ -102,10 +109,10 @@ export default function LessonPlayerPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="default">{category.title}</Badge>
+                    {category ? <Badge variant="default">{category.title}</Badge> : null}
                     <span className="inline-flex items-center gap-1 text-xs text-text-secondary">
                       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                      {formatDuration(lesson.durationSeconds)}
+                      {formatDuration(lesson.mediaAsset.durationSeconds ?? 0)}
                     </span>
                   </div>
                   <h1 className="text-xl font-bold text-text-primary sm:text-2xl">
@@ -113,7 +120,7 @@ export default function LessonPlayerPage() {
                   </h1>
                 </div>
 
-                {progress?.completed ? (
+                {isCompleted ? (
                   <Badge variant="success">
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Ko‘rib bo‘lingan
@@ -125,7 +132,6 @@ export default function LessonPlayerPage() {
                 {lesson.description ?? 'Ushbu videodars uchun qo‘shimcha izoh kiritilmagan.'}
               </p>
 
-              {/* Previous / Next Navigation */}
               <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
                 {prevLesson ? (
                   <Button asChild variant="outline" size="sm">
@@ -151,7 +157,6 @@ export default function LessonPlayerPage() {
           </Card>
         </div>
 
-        {/* Playlist Sidebar */}
         <aside aria-label="Bo‘limdagi boshqa darsliklar" className="lg:col-span-4">
           <Card>
             <CardContent className="space-y-3 pt-5">
@@ -190,10 +195,7 @@ export default function LessonPlayerPage() {
                           {item.title}
                         </p>
                         <div className="flex items-center gap-2 text-[11px] text-text-secondary">
-                          <span>{formatDuration(item.durationSeconds)}</span>
-                          {item.progress?.completed ? (
-                            <span className="font-semibold text-success">• Tugallangan</span>
-                          ) : null}
+                          <span>{formatDuration(item.mediaAsset.durationSeconds ?? 0)}</span>
                         </div>
                       </div>
                     </Link>

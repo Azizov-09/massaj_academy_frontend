@@ -84,11 +84,11 @@ function PlatformSettingsForm({ initialPlatformName }: { initialPlatformName: st
 }
 
 export default function AdminSettingsPage() {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
 
-  const { data, isLoading, isError, error, refetch } = useAdminSettingsQuery();
+  const { data: settings, isLoading, isError, error, refetch } = useAdminSettingsQuery();
   const updatePasswordMutation = useUpdateAdminPasswordMutation();
 
   const [showCurrent, setShowCurrent] = useState(false);
@@ -111,12 +111,12 @@ export default function AdminSettingsPage() {
   const handleChangePassword = async (values: AdminPasswordChangeValues) => {
     try {
       const result = await updatePasswordMutation.mutateAsync({
-        currentPassword: values.currentPassword,
+        oldPassword: values.currentPassword,
         newPassword: values.newPassword,
       });
       resetPwd();
 
-      if (result.sessionInvalidated) {
+      if (result.loginRequired) {
         toast.success(
           'Parol yangilandi',
           'Xavfsizlik uchun barcha sessiyalar yakunlandi. Yangi parol bilan qayta kiring.',
@@ -141,7 +141,7 @@ export default function AdminSettingsPage() {
     );
   }
 
-  if (isError || !data) {
+  if (isError || !settings || !user) {
     return <ErrorState description={getErrorMessage(error)} onRetry={() => void refetch()} />;
   }
 
@@ -154,7 +154,6 @@ export default function AdminSettingsPage() {
         </p>
       </div>
 
-      {/* 1. Administrator Profili */}
       <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
@@ -171,13 +170,13 @@ export default function AdminSettingsPage() {
           <div>
             <p className="text-xs text-text-secondary">Ism va familiya</p>
             <p className="mt-1 text-sm font-semibold text-text-primary">
-              {data.profile.firstName} {data.profile.lastName}
+              {user.firstName} {user.lastName}
             </p>
           </div>
           <div>
             <p className="text-xs text-text-secondary">Telefon raqami</p>
             <p className="mt-1 font-mono text-sm font-semibold text-text-primary">
-              {formatUzPhoneDisplay(data.profile.phone)}
+              {formatUzPhoneDisplay(user.phone)}
             </p>
           </div>
           <div>
@@ -190,7 +189,6 @@ export default function AdminSettingsPage() {
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* 2. Parolni o'zgartirish */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-3">
@@ -248,7 +246,7 @@ export default function AdminSettingsPage() {
                     id="settings-new-password"
                     type={showNew ? 'text' : 'password'}
                     autoComplete="new-password"
-                    placeholder="Kamida 8 ta belgi (A-z, 0-9)"
+                    placeholder="Kamida 12 ta belgi (A-z, 0-9)"
                     hasError={Boolean(pwdErrors.newPassword)}
                     className="pr-11"
                     {...registerPwd('newPassword')}
@@ -295,7 +293,6 @@ export default function AdminSettingsPage() {
           </CardContent>
         </Card>
 
-        {/* 3. Platforma sozlamalari */}
         <Card className="h-fit">
           <CardHeader>
             <div className="flex items-center gap-3">
@@ -310,8 +307,8 @@ export default function AdminSettingsPage() {
           </CardHeader>
           <CardContent className="border-t border-border pt-6">
             <PlatformSettingsForm
-              key={data.platform.platformName}
-              initialPlatformName={data.platform.platformName}
+              key={settings.platformName}
+              initialPlatformName={settings.platformName}
             />
           </CardContent>
         </Card>

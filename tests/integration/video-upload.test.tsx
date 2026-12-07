@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '@/features/authentication/model/auth-context';
 import { VideoUploadDialog } from '@/features/video-upload/ui/video-upload-dialog';
+import { toCategory, toLesson } from '@/mocks/contract-models';
 import { issueMockToken, mockDb } from '@/mocks/db';
 import { setAccessToken } from '@/shared/api/token-store';
 import { ToastProvider } from '@/shared/ui';
@@ -27,10 +28,10 @@ function renderUploadDialog(replaceLessonId?: string) {
           <VideoUploadDialog
             open={true}
             onOpenChange={() => undefined}
-            categories={mockDb.categories}
+            categories={mockDb.categories.map(toCategory)}
             defaultCategoryId="cat-1"
             nextSortOrder={5}
-            replaceLesson={replaceLesson}
+            replaceLesson={replaceLesson ? toLesson(replaceLesson) : null}
           />
         </AuthProvider>
       </ToastProvider>

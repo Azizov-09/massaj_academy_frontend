@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Loader2,
@@ -13,11 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, getErrorMessage } from '@/shared/api/errors';
 import { formatDuration } from '@/shared/lib/format';
 import { Button } from '@/shared/ui';
-import {
-  createPlaybackSessionApi,
-  refreshPlaybackSessionApi,
-  type PlaybackSession,
-} from '../api/playback-api';
+import { requestPlaybackSessionApi, type PlaybackSession } from '../api/playback-api';
 import {
   attachPlaybackSource,
   type PlaybackAdapterHandle,
@@ -26,23 +23,28 @@ import {
 
 interface ProtectedVideoPlayerProps {
   lessonId: string;
+  mode?: 'learning' | 'admin';
   initialResumeSeconds?: number;
-  onProgressUpdate: (positionSeconds: number, durationSeconds: number, force?: boolean) => void;
+  onProgressUpdate?: (positionSeconds: number, durationSeconds: number, force?: boolean) => void;
 }
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2] as const;
 
 export function ProtectedVideoPlayer({
   lessonId,
+  mode = 'learning',
   initialResumeSeconds = 0,
   onProgressUpdate,
 }: ProtectedVideoPlayerProps) {
+  const queryClient = useQueryClient();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const adapterRef = useRef<PlaybackAdapterHandle | null>(null);
-  const sessionRef = useRef<PlaybackSession | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const appliedResumeRef = useRef(false);
+  const pendingResumeSecondsRef = useRef<number | null>(
+    initialResumeSeconds > 0 ? initialResumeSeconds : null,
+  );
+  const shouldPlayAfterLoadRef = useRef(false);
 
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -71,7 +73,6 @@ export function ProtectedVideoPlayer({
       clearRefreshTimer();
       adapterRef.current?.cleanup();
       adapterRef.current = null;
-      sessionRef.current = null;
       setIsPlaying(false);
       setIsLoading(false);
       setIsRevoked(revoked);
@@ -82,36 +83,57 @@ export function ProtectedVideoPlayer({
 
   useEffect(() => {
     const controller = new AbortController();
-    appliedResumeRef.current = false;
+    pendingResumeSecondsRef.current = initialResumeSeconds > 0 ? initialResumeSeconds : null;
+    shouldPlayAfterLoadRef.current = false;
 
-    const scheduleSessionRefresh = (session: PlaybackSession) => {
+    const mountSessionSource = (session: PlaybackSession) => {
+      const videoEl = videoRef.current;
+      if (!videoEl) return;
+
+      adapterRef.current?.cleanup();
+      adapterRef.current = attachPlaybackSource(
+        videoEl,
+        { streamUrl: session.streamUrl, streamType: session.streamType },
+        {
+          onLevelsLoaded: (levels) => setQualityLevels(levels),
+          onFatalError: (msg) => stopPlaybackWithError(msg),
+        },
+      );
+      videoEl.playbackRate = playbackRate;
+    };
+
+    const scheduleSessionRenewal = (session: PlaybackSession) => {
       clearRefreshTimer();
-      const expiresMs = new Date(session.expiresAt).getTime();
-      const leadMs = Math.max(5_000, session.refreshBeforeSeconds * 1000);
-      const delayMs = Math.max(5_000, expiresMs - Date.now() - leadMs);
+      const leadSeconds = Math.min(25, Math.max(5, Math.floor(session.expiresIn * 0.2)));
+      const delayMs = Math.max(10_000, (session.expiresIn - leadSeconds) * 1000);
 
       refreshTimerRef.current = setTimeout(() => {
         void (async () => {
           if (controller.signal.aborted) return;
           try {
-            const nextSession = await refreshPlaybackSessionApi(
-              lessonId,
-              session.sessionId,
-              controller.signal,
-            );
+            const nextSession = await requestPlaybackSessionApi(lessonId, mode, controller.signal);
             if (controller.signal.aborted) return;
-            sessionRef.current = nextSession;
-            scheduleSessionRefresh(nextSession);
+
+            const videoEl = videoRef.current;
+            if (videoEl) {
+              pendingResumeSecondsRef.current = videoEl.currentTime;
+              shouldPlayAfterLoadRef.current = !videoEl.paused;
+            }
+            mountSessionSource(nextSession);
+            scheduleSessionRenewal(nextSession);
           } catch (err) {
             if (controller.signal.aborted) return;
-            if (err instanceof ApiError && err.status === 403) {
-              stopPlaybackWithError(
-                err.message || 'Ushbu darslikka kirish ruxsatingiz bekor qilingan.',
-                true,
-              );
-              return;
+            const status = err instanceof ApiError ? err.status : 0;
+            const revoked = status === 401 || status === 403 || status === 404;
+            if (revoked && mode === 'learning') {
+              void queryClient.invalidateQueries({ queryKey: ['learning'] });
             }
-            stopPlaybackWithError(getErrorMessage(err), false);
+            stopPlaybackWithError(
+              revoked
+                ? getErrorMessage(err) || 'Ushbu darslikka kirish ruxsatingiz bekor qilingan.'
+                : getErrorMessage(err),
+              revoked,
+            );
           }
         })();
       }, delayMs);
@@ -127,27 +149,19 @@ export function ProtectedVideoPlayer({
       setSelectedQuality(-1);
 
       try {
-        const session = await createPlaybackSessionApi(lessonId, controller.signal);
+        const session = await requestPlaybackSessionApi(lessonId, mode, controller.signal);
         if (controller.signal.aborted) return;
 
-        sessionRef.current = session;
-        const videoEl = videoRef.current;
-        if (!videoEl) return;
-
-        adapterRef.current?.cleanup();
-        adapterRef.current = attachPlaybackSource(
-          videoEl,
-          { streamUrl: session.streamUrl, streamType: session.streamType },
-          {
-            onLevelsLoaded: (levels) => setQualityLevels(levels),
-            onFatalError: (msg) => stopPlaybackWithError(msg),
-          },
-        );
-        scheduleSessionRefresh(session);
+        mountSessionSource(session);
+        scheduleSessionRenewal(session);
         setIsLoading(false);
       } catch (err) {
         if (controller.signal.aborted) return;
-        const revoked = err instanceof ApiError && err.status === 403;
+        const status = err instanceof ApiError ? err.status : 0;
+        const revoked = status === 401 || status === 403 || status === 404;
+        if (revoked && mode === 'learning') {
+          void queryClient.invalidateQueries({ queryKey: ['learning'] });
+        }
         stopPlaybackWithError(getErrorMessage(err), revoked);
       }
     }
@@ -160,7 +174,17 @@ export function ProtectedVideoPlayer({
       adapterRef.current?.cleanup();
       adapterRef.current = null;
     };
-  }, [lessonId, reloadKey, clearRefreshTimer, stopPlaybackWithError]);
+    // playbackRate intentionally excluded so speed changes do not recreate playback session
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    lessonId,
+    mode,
+    reloadKey,
+    initialResumeSeconds,
+    clearRefreshTimer,
+    queryClient,
+    stopPlaybackWithError,
+  ]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -273,7 +297,7 @@ export function ProtectedVideoPlayer({
           onPause={() => {
             setIsPlaying(false);
             if (videoRef.current) {
-              onProgressUpdate(
+              onProgressUpdate?.(
                 videoRef.current.currentTime,
                 videoRef.current.duration || duration,
                 true,
@@ -284,22 +308,23 @@ export function ProtectedVideoPlayer({
             setIsPlaying(false);
             if (videoRef.current) {
               const dur = videoRef.current.duration || duration;
-              onProgressUpdate(dur, dur, true);
+              onProgressUpdate?.(dur, dur, true);
             }
           }}
           onLoadedMetadata={(e) => {
             const el = e.currentTarget;
             if (Number.isFinite(el.duration) && el.duration > 0) {
               setDuration(el.duration);
-              if (
-                !appliedResumeRef.current &&
-                initialResumeSeconds > 0 &&
-                initialResumeSeconds < el.duration - 2
-              ) {
-                el.currentTime = initialResumeSeconds;
-                setCurrentTime(initialResumeSeconds);
+              const resumeAt = pendingResumeSecondsRef.current;
+              if (resumeAt !== null && resumeAt > 0 && resumeAt < el.duration - 2) {
+                el.currentTime = resumeAt;
+                setCurrentTime(resumeAt);
               }
-              appliedResumeRef.current = true;
+              pendingResumeSecondsRef.current = null;
+            }
+            if (shouldPlayAfterLoadRef.current) {
+              shouldPlayAfterLoadRef.current = false;
+              void el.play().catch(() => undefined);
             }
             setIsLoading(false);
           }}
@@ -308,7 +333,7 @@ export function ProtectedVideoPlayer({
             setCurrentTime(el.currentTime);
             const dur = el.duration || duration;
             if (dur > 0) {
-              onProgressUpdate(el.currentTime, dur, false);
+              onProgressUpdate?.(el.currentTime, dur, false);
             }
           }}
           onWaiting={() => setIsLoading(true)}
@@ -321,7 +346,6 @@ export function ProtectedVideoPlayer({
           className="h-full w-full object-contain"
         />
 
-        {/* Loading Overlay */}
         {isLoading && !errorMsg ? (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/45 text-white">
             <Loader2 className="h-9 w-9 animate-spin text-primary" aria-hidden="true" />
@@ -329,7 +353,6 @@ export function ProtectedVideoPlayer({
           </div>
         ) : null}
 
-        {/* Error / Revoked Overlay */}
         {errorMsg ? (
           <div
             role="alert"
@@ -349,9 +372,7 @@ export function ProtectedVideoPlayer({
         ) : null}
       </div>
 
-      {/* Controls Bar */}
       <div className="space-y-2 border-t border-white/10 bg-[#1B1917] px-3 py-2.5 text-white sm:px-4">
-        {/* Seek bar */}
         <div className="flex items-center gap-2.5">
           <span className="w-11 shrink-0 font-mono text-[11px] text-white/80">
             {formatDuration(currentTime)}
@@ -372,7 +393,6 @@ export function ProtectedVideoPlayer({
           </span>
         </div>
 
-        {/* Action row */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button

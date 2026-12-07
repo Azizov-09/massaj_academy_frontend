@@ -1,22 +1,7 @@
-import type { VideoProcessingStatus } from '@/entities/lesson/model/types';
 import type { UserAccess } from '@/entities/permission/model/types';
+import type { PermissionTreeCategory } from '../api/permission-api';
 
-export interface PermissionTreeLesson {
-  id: string;
-  categoryId: string;
-  title: string;
-  isPublished: boolean;
-  processingStatus: VideoProcessingStatus;
-  durationSeconds: number;
-  sortOrder: number;
-}
-
-export interface PermissionTreeCategory {
-  id: string;
-  title: string;
-  isPublished: boolean;
-  lessons: PermissionTreeLesson[];
-}
+export type { PermissionTreeCategory, PermissionTreeLesson } from '../api/permission-api';
 
 export type TriState = true | false | 'mixed';
 
@@ -34,7 +19,7 @@ export function getGlobalCheckState(
   access: UserAccess,
   categories: PermissionTreeCategory[],
 ): TriState {
-  if (access.mode === 'ALL') {
+  if (access.accessMode === 'ALL') {
     return true;
   }
   if (categories.length === 0) {
@@ -50,7 +35,7 @@ export function getCategoryCheckState(
   access: UserAccess,
   category: PermissionTreeCategory,
 ): CategoryCheckState {
-  if (access.mode === 'ALL') {
+  if (access.accessMode === 'ALL') {
     return {
       checked: true,
       isDirectCategoryGrant: false,
@@ -77,7 +62,6 @@ export function getCategoryCheckState(
     category.lessons.length > 0 && selectedLessonsCount === category.lessons.length;
 
   return {
-    // Individual selection never auto-creates a CATEGORY grant, so parent stays indeterminate
     checked: selectedLessonsCount > 0 ? 'mixed' : false,
     isDirectCategoryGrant: false,
     isInheritedFromAll: false,
@@ -91,7 +75,7 @@ export function getLessonInheritanceSource(
   categoryId: string,
   lessonId: string,
 ): LessonInheritanceSource {
-  if (access.mode === 'ALL') return 'ALL';
+  if (access.accessMode === 'ALL') return 'ALL';
   if (access.categoryIds.includes(categoryId)) return 'CATEGORY';
   if (access.lessonIds.includes(lessonId)) return 'LESSON';
   return 'NONE';
@@ -105,14 +89,14 @@ export function setGlobalAllMode(access: UserAccess, enableAll: boolean): UserAc
   if (enableAll) {
     return {
       ...access,
-      mode: 'ALL',
+      accessMode: 'ALL',
       categoryIds: [],
       lessonIds: [],
     };
   }
   return {
     ...access,
-    mode: 'SELECTED',
+    accessMode: 'SELECTED',
   };
 }
 
@@ -120,7 +104,7 @@ export function toggleCategoryGrant(
   access: UserAccess,
   category: PermissionTreeCategory,
 ): UserAccess {
-  if (access.mode === 'ALL') {
+  if (access.accessMode === 'ALL') {
     return access;
   }
 
@@ -143,7 +127,7 @@ export function toggleCategoryGrant(
 }
 
 export function needsCategorySplitOnLessonUncheck(access: UserAccess, categoryId: string): boolean {
-  return access.mode === 'SELECTED' && access.categoryIds.includes(categoryId);
+  return access.accessMode === 'SELECTED' && access.categoryIds.includes(categoryId);
 }
 
 export function convertCategoryGrantAndExcludeLesson(
@@ -151,7 +135,7 @@ export function convertCategoryGrantAndExcludeLesson(
   category: PermissionTreeCategory,
   excludedLessonId: string,
 ): UserAccess {
-  if (access.mode !== 'SELECTED' || !access.categoryIds.includes(category.id)) {
+  if (access.accessMode !== 'SELECTED' || !access.categoryIds.includes(category.id)) {
     return access;
   }
 
@@ -176,7 +160,7 @@ export function toggleIndividualLesson(
   category: PermissionTreeCategory,
   lessonId: string,
 ): UserAccess {
-  if (access.mode === 'ALL') {
+  if (access.accessMode === 'ALL') {
     return access;
   }
 
@@ -189,7 +173,6 @@ export function toggleIndividualLesson(
     ? access.lessonIds.filter((id) => id !== lessonId)
     : [...access.lessonIds, lessonId];
 
-  // Explicitly NEVER promote to categoryIds even when all lessons are individually checked
   return {
     ...access,
     lessonIds: nextLessonIds,
@@ -199,7 +182,7 @@ export function toggleIndividualLesson(
 export function clearAllAccessSelections(access: UserAccess): UserAccess {
   return {
     ...access,
-    mode: 'SELECTED',
+    accessMode: 'SELECTED',
     categoryIds: [],
     lessonIds: [],
   };
@@ -212,14 +195,16 @@ export function computeAccessSummary(
   selectedCategoriesCount: number;
   accessibleLessonsCount: number;
 } {
-  if (access.mode === 'ALL') {
+  if (access.accessMode === 'ALL') {
     const publishedCategories = categories.filter(
       (c) =>
-        c.isPublished && c.lessons.some((l) => l.isPublished && l.processingStatus === 'READY'),
+        c.status === 'PUBLISHED' &&
+        c.lessons.some((l) => l.status === 'PUBLISHED' && l.processingStatus === 'READY'),
     );
     const totalLessons = publishedCategories.reduce(
       (sum, c) =>
-        sum + c.lessons.filter((l) => l.isPublished && l.processingStatus === 'READY').length,
+        sum +
+        c.lessons.filter((l) => l.status === 'PUBLISHED' && l.processingStatus === 'READY').length,
       0,
     );
     return {
@@ -258,7 +243,7 @@ export function computeAccessSummary(
 }
 
 export function areUserAccessEqual(a: UserAccess, b: UserAccess): boolean {
-  if (a.mode !== b.mode || a.version !== b.version) {
+  if (a.accessMode !== b.accessMode || a.version !== b.version) {
     return false;
   }
   const sortA = [...a.categoryIds].sort();

@@ -1,6 +1,23 @@
 import { APP_CONFIG } from '@/shared/config/env';
 import { ApiError, normalizeApiError, type ApiErrorPayload } from './errors';
-import { clearAccessToken, getAccessToken, setAccessToken } from './token-store';
+import {
+  clearAccessToken,
+  clearCsrfToken,
+  getAccessToken,
+  getCsrfToken,
+  setAccessToken,
+} from './token-store';
+
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface ApiEnvelope<T, M = Record<string, unknown>> {
+  data: T;
+  meta: M;
+}
 
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -11,6 +28,8 @@ export interface RequestOptions {
   timeoutMs?: number;
   skipAuth?: boolean;
   skipAuthRefresh?: boolean;
+  includeCsrf?: boolean;
+  rawResponse?: boolean;
 }
 
 type RefreshTokenHandler = () => Promise<string | null>;
@@ -28,15 +47,7 @@ export function configureHttpClientAuth(handlers: {
   unauthorizedHandler = handlers.onUnauthorized;
 }
 
-function readCsrfTokenFromCookie(): string | null {
-  if (typeof document === 'undefined') {
-    return null;
-  }
-  const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
-  return match?.[1] ? decodeURIComponent(match[1]) : null;
-}
-
-function buildUrl(path: string, query?: RequestOptions['query']): string {
+export function buildApiUrl(path: string, query?: RequestOptions['query']): string {
   const base = APP_CONFIG.apiBaseUrl.replace(/\/$/, '');
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const fullPath = `${base}${normalizedPath}`;
@@ -67,11 +78,13 @@ async function runSingleFlightRefresh(): Promise<string | null> {
           setAccessToken(newToken);
         } else {
           clearAccessToken();
+          clearCsrfToken();
         }
         return newToken;
       })
       .catch(() => {
         clearAccessToken();
+        clearCsrfToken();
         return null;
       })
       .finally(() => {
@@ -94,7 +107,7 @@ async function parseErrorBody(response: Response): Promise<ApiErrorPayload | nul
   }
 }
 
-async function executeFetch<T>(
+async function executeRawFetch<T>(
   path: string,
   options: RequestOptions,
   hasRetried: boolean,
@@ -108,6 +121,8 @@ async function executeFetch<T>(
     timeoutMs = 15_000,
     skipAuth = false,
     skipAuthRefresh = false,
+    includeCsrf = false,
+    rawResponse = false,
   } = options;
 
   const controller = new AbortController();
@@ -140,13 +155,15 @@ async function executeFetch<T>(
     }
   }
 
-  const csrfToken = readCsrfTokenFromCookie();
-  if (csrfToken && method !== 'GET' && !requestHeaders.has('X-CSRF-Token')) {
-    requestHeaders.set('X-CSRF-Token', csrfToken);
+  if (includeCsrf) {
+    const csrfToken = getCsrfToken();
+    if (csrfToken && !requestHeaders.has('X-CSRF-Token')) {
+      requestHeaders.set('X-CSRF-Token', csrfToken);
+    }
   }
 
   try {
-    const response = await fetch(buildUrl(path, query), {
+    const response = await fetch(buildApiUrl(path, query), {
       method,
       headers: requestHeaders,
       credentials: 'include',
@@ -157,7 +174,7 @@ async function executeFetch<T>(
     if (response.status === 401 && !skipAuth && !skipAuthRefresh && !hasRetried) {
       const refreshedToken = await runSingleFlightRefresh();
       if (refreshedToken) {
-        return executeFetch<T>(path, options, true);
+        return executeRawFetch<T>(path, options, true);
       }
       unauthorizedHandler?.();
       const payload = await parseErrorBody(response);
@@ -168,6 +185,8 @@ async function executeFetch<T>(
       const payload = await parseErrorBody(response);
       throw normalizeApiError(response.status, payload);
     }
+
+    if (rawResponse) return response as T;
 
     if (response.status === 204) {
       return undefined as T;
@@ -196,19 +215,67 @@ async function executeFetch<T>(
   }
 }
 
+function unwrapEnvelope<T>(raw: unknown): T {
+  if (raw !== null && typeof raw === 'object' && 'data' in raw) {
+    return (raw as ApiEnvelope<T>).data;
+  }
+  return raw as T;
+}
+
 export const httpClient = {
-  get: <T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
-    executeFetch<T>(path, { ...options, method: 'GET' }, false),
+  raw: (path: string, options: RequestOptions) =>
+    executeRawFetch<Response>(path, { ...options, rawResponse: true }, false),
+  get: async <T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
+    unwrapEnvelope<T>(await executeRawFetch<unknown>(path, { ...options, method: 'GET' }, false)),
 
-  post: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>) =>
-    executeFetch<T>(path, { ...options, method: 'POST', body }, false),
+  getEnvelope: async <T, M = PaginationMeta>(
+    path: string,
+    options?: Omit<RequestOptions, 'method' | 'body'>,
+  ) => executeRawFetch<ApiEnvelope<T, M>>(path, { ...options, method: 'GET' }, false),
 
-  patch: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>) =>
-    executeFetch<T>(path, { ...options, method: 'PATCH', body }, false),
+  post: async <T>(
+    path: string,
+    body?: unknown,
+    options?: Omit<RequestOptions, 'method' | 'body'>,
+  ) =>
+    unwrapEnvelope<T>(
+      await executeRawFetch<unknown>(path, { ...options, method: 'POST', body }, false),
+    ),
 
-  put: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>) =>
-    executeFetch<T>(path, { ...options, method: 'PUT', body }, false),
+  patch: async <T>(
+    path: string,
+    body?: unknown,
+    options?: Omit<RequestOptions, 'method' | 'body'>,
+  ) =>
+    unwrapEnvelope<T>(
+      await executeRawFetch<unknown>(path, { ...options, method: 'PATCH', body }, false),
+    ),
 
-  delete: <T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
-    executeFetch<T>(path, { ...options, method: 'DELETE' }, false),
+  put: async <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>) =>
+    unwrapEnvelope<T>(
+      await executeRawFetch<unknown>(path, { ...options, method: 'PUT', body }, false),
+    ),
+
+  delete: async <T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
+    unwrapEnvelope<T>(
+      await executeRawFetch<unknown>(path, { ...options, method: 'DELETE' }, false),
+    ),
+
+  fetchBlob: async (path: string, signal?: AbortSignal): Promise<Blob> => {
+    const headers = new Headers();
+    const token = getAccessToken();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    const response = await fetch(buildApiUrl(path), {
+      method: 'GET',
+      headers,
+      credentials: 'include',
+      signal,
+    });
+    if (!response.ok) {
+      throw normalizeApiError(response.status, null);
+    }
+    return response.blob();
+  },
 };

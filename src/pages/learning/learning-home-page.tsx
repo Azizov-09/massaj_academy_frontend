@@ -1,10 +1,10 @@
-import { ArrowRight, BookOpen, Clock, PlayCircle } from 'lucide-react';
+import { ArrowRight, BookOpen, FolderOpen } from 'lucide-react';
 import { Link } from 'react-router';
 import { useAuth } from '@/features/authentication/model/use-auth';
 import { useLearningCategoriesQuery } from '@/features/learning-progress/model/use-learning';
 import { getErrorMessage } from '@/shared/api/errors';
-import { formatDuration } from '@/shared/lib/format';
 import {
+  AuthenticatedImage,
   Badge,
   Button,
   Card,
@@ -16,13 +16,12 @@ import {
 
 export default function LearningHomePage() {
   const { user } = useAuth();
-  const { data, isLoading, isError, error, refetch } = useLearningCategoriesQuery();
+  const { data, isLoading, isError, error, refetch } = useLearningCategoriesQuery({ limit: 50 });
 
   const categories = data?.items ?? [];
 
   return (
     <div className="space-y-6">
-      {/* Welcome header */}
       <section className="rounded-[var(--radius-card)] border border-border bg-surface p-6 shadow-[var(--shadow-card)]">
         <div className="inline-flex items-center rounded-full bg-primary-light px-3 py-1 text-xs font-semibold text-primary-text">
           Shaxsiy ta’lim kabineti
@@ -31,11 +30,10 @@ export default function LearningHomePage() {
           Assalomu alaykum, {user?.firstName ?? 'O‘quvchi'}!
         </h1>
         <p className="mt-1.5 text-sm text-text-secondary">
-          Siz uchun biriktirilgan videodarsliklar
+          Siz uchun ruxsat berilgan videodarsliklar va bo‘limlar
         </p>
       </section>
 
-      {/* Content */}
       {isLoading ? (
         <CardGridSkeleton count={3} />
       ) : isError ? (
@@ -51,22 +49,25 @@ export default function LearningHomePage() {
           {categories.map((category) => (
             <Card key={category.id} className="flex flex-col overflow-hidden">
               <div className="relative h-40 bg-primary-light/60">
-                {category.coverImageUrl ? (
-                  <img
-                    src={category.coverImageUrl}
-                    alt={category.title}
-                    loading="lazy"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface text-primary-text shadow-xs">
-                      <BookOpen className="h-7 w-7" aria-hidden="true" />
+                <AuthenticatedImage
+                  apiPath={
+                    category.coverAssetId ? `/learning/categories/${category.id}/cover` : null
+                  }
+                  alt={category.title}
+                  className="h-full w-full object-cover"
+                  fallback={
+                    <div className="flex h-full w-full items-center justify-center">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface text-primary-text shadow-xs">
+                        <BookOpen className="h-7 w-7" aria-hidden="true" />
+                      </div>
                     </div>
-                  </div>
-                )}
+                  }
+                />
                 <div className="absolute top-3 left-3">
-                  <Badge variant="default">{category.accessibleLessonsCount} ta dars</Badge>
+                  <Badge variant="default">
+                    <FolderOpen className="mr-1 h-3 w-3" aria-hidden="true" />
+                    Bo‘lim #{category.sortOrder + 1}
+                  </Badge>
                 </div>
               </div>
 
@@ -78,50 +79,12 @@ export default function LearningHomePage() {
                   </p>
                 </div>
 
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
-                    <span className="inline-flex items-center gap-1">
-                      <PlayCircle className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
-                      {category.completedLessonsCount} / {category.accessibleLessonsCount}{' '}
-                      tugallangan
-                    </span>
-                    {category.totalDurationSeconds > 0 ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                        {formatDuration(category.totalDurationSeconds)}
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-text-secondary">O‘rganish progressi</span>
-                      <span className="font-semibold text-primary-text">
-                        {category.progressPercent}%
-                      </span>
-                    </div>
-                    <div
-                      role="progressbar"
-                      aria-label={`${category.title} progressi`}
-                      aria-valuenow={category.progressPercent}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      className="h-2 w-full overflow-hidden rounded-full bg-surface-muted"
-                    >
-                      <div
-                        className="h-full rounded-full bg-primary transition-all"
-                        style={{ width: `${category.progressPercent}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <Button asChild className="w-full">
-                    <Link to={`/learning/categories/${category.id}`}>
-                      Darsliklarni ko‘rish
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                </div>
+                <Button asChild className="w-full">
+                  <Link to={`/learning/categories/${category.id}`}>
+                    Darsliklarni ko‘rish
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
               </CardContent>
             </Card>
           ))}

@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "generate:api": "openapi-typescript ../docs/openapi.json -o src/shared/api/generated/schema.ts"
+    "generate:api": "openapi-typescript ../docs/openapi.json -o src/shared/api/generated/schema.ts && prettier --write src/shared/api/generated/schema.ts",
+    "audit:dist": "node scripts/audit-dist.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.12",

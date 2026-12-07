@@ -1,5 +1,5 @@
 import { delay, http, HttpResponse } from 'msw';
-import type { Category } from '@/entities/category/model/types';
+import type { Category } from '@/mocks/legacy-types';
 import { authenticateRequest, mockDb, pushActivity, syncCategoryLessonCounts } from '../db';
 
 interface CategoryBody {

@@ -24,7 +24,7 @@ describe('API error mapping & single-flight refresh', () => {
     let refreshCalls = 0;
 
     server.use(
-      http.get('/api/test-protected', ({ request }) => {
+      http.get('*/api/v1/test-protected', ({ request }) => {
         const auth = request.headers.get('Authorization');
         if (auth === 'Bearer fresh-token') {
           return HttpResponse.json({ ok: true });
@@ -59,7 +59,7 @@ describe('API error mapping & single-flight refresh', () => {
 
   it('triggers onUnauthorized and clears memory token when refresh fails', async () => {
     server.use(
-      http.get('/api/test-protected', () =>
+      http.get('*/api/v1/test-protected', () =>
         HttpResponse.json({ message: 'Unauthorized' }, { status: 401 }),
       ),
     );

@@ -1,42 +1,43 @@
-import type { Category } from '@/entities/category/model/types';
-import type { Lesson } from '@/entities/lesson/model/types';
-import { httpClient } from '@/shared/api/http-client';
+import type { Category, PublicationStatus } from '@/entities/category/model/types';
+import { httpClient, type PaginationMeta } from '@/shared/api/http-client';
 
 export interface CategoriesListResponse {
   items: Category[];
-  total: number;
-}
-
-export interface CategoryDetailResponse {
-  category: Category;
-  lessons: Lesson[];
+  meta: PaginationMeta;
 }
 
 export interface CategoryMutationPayload {
   title: string;
   description?: string | null;
-  coverImageUrl?: string | null;
-  isPublished?: boolean;
+  coverAssetId?: string | null;
+  status?: PublicationStatus;
+  sortOrder?: number;
 }
 
 export async function listCategoriesApi(
-  params?: { search?: string; status?: 'ALL' | 'PUBLISHED' | 'DRAFT' },
+  params?: { page?: number; limit?: number; search?: string },
   signal?: AbortSignal,
 ): Promise<CategoriesListResponse> {
-  return httpClient.get<CategoriesListResponse>('/admin/categories', {
+  const envelope = await httpClient.getEnvelope<Category[], PaginationMeta>('/admin/categories', {
     query: {
-      search: params?.search,
-      status: params?.status,
+      page: params?.page,
+      limit: params?.limit,
+      search: params?.search?.trim() ? params.search.trim() : undefined,
     },
     signal,
   });
+
+  return {
+    items: envelope.data,
+    meta: envelope.meta,
+  };
 }
 
 export async function getCategoryDetailApi(
   categoryId: string,
   signal?: AbortSignal,
-): Promise<CategoryDetailResponse> {
-  return httpClient.get<CategoryDetailResponse>(`/admin/categories/${categoryId}`, { signal });
+): Promise<Category> {
+  return httpClient.get<Category>(`/admin/categories/${categoryId}`, { signal });
 }
 
 export async function createCategoryApi(payload: CategoryMutationPayload): Promise<Category> {
@@ -52,11 +53,15 @@ export async function updateCategoryApi(
 
 export async function toggleCategoryPublishApi(
   categoryId: string,
-  isPublished: boolean,
+  status: PublicationStatus,
 ): Promise<Category> {
-  return httpClient.patch<Category>(`/admin/categories/${categoryId}/publish`, { isPublished });
+  return httpClient.patch<Category>(`/admin/categories/${categoryId}`, { status });
 }
 
-export async function deleteCategoryApi(categoryId: string): Promise<{ success: boolean }> {
-  return httpClient.delete<{ success: boolean }>(`/admin/categories/${categoryId}`);
+export async function reorderCategoriesApi(ids: string[]): Promise<{ reordered: number }> {
+  return httpClient.put<{ reordered: number }>('/admin/categories/reorder', { ids });
+}
+
+export async function deleteCategoryApi(categoryId: string): Promise<{ deleted: boolean }> {
+  return httpClient.delete<{ deleted: boolean }>(`/admin/categories/${categoryId}`);
 }

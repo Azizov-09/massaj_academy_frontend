@@ -2,7 +2,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import type { AuthUser } from '@/entities/user/model/types';
 import { configureHttpClientAuth } from '@/shared/api/http-client';
-import { clearAccessToken, getAccessToken, setAccessToken } from '@/shared/api/token-store';
+import {
+  clearAccessToken,
+  clearCsrfToken,
+  getAccessToken,
+  getCsrfToken,
+  setAccessToken,
+  setCsrfToken,
+} from '@/shared/api/token-store';
 import { fetchCurrentUserApi, loginApi, logoutApi, refreshSessionApi } from '../api/auth-api';
 import type { NormalizedLoginPayload } from './login-schema';
 import { AuthContext, type AuthContextValue, type AuthStatus } from './use-auth';
@@ -14,6 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const resetSession = useCallback(() => {
     clearAccessToken();
+    clearCsrfToken();
     setUser(null);
     setStatus('unauthenticated');
     queryClient.clear();
@@ -23,11 +31,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     configureHttpClientAuth({
       onRefreshToken: async () => {
         try {
-          const response = await refreshSessionApi();
-          setAccessToken(response.accessToken);
-          setUser(response.user);
+          const tokens = await refreshSessionApi();
+          const me = await fetchCurrentUserApi();
+          setUser(me);
           setStatus('authenticated');
-          return response.accessToken;
+          return tokens.accessToken;
         } catch {
           return null;
         }
@@ -46,21 +54,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (getAccessToken()) {
           const me = await fetchCurrentUserApi(controller.signal);
           if (!controller.signal.aborted) {
-            setUser(me.user);
+            setUser(me);
             setStatus('authenticated');
           }
           return;
         }
 
-        const refreshed = await refreshSessionApi(controller.signal);
+        if (!getCsrfToken()) {
+          if (!controller.signal.aborted) {
+            setUser(null);
+            setStatus('unauthenticated');
+          }
+          return;
+        }
+
+        await refreshSessionApi();
+        const me = await fetchCurrentUserApi(controller.signal);
         if (!controller.signal.aborted) {
-          setAccessToken(refreshed.accessToken);
-          setUser(refreshed.user);
+          setUser(me);
           setStatus('authenticated');
         }
       } catch {
         if (!controller.signal.aborted) {
           clearAccessToken();
+          clearCsrfToken();
           setUser(null);
           setStatus('unauthenticated');
         }
@@ -78,7 +95,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (payload: NormalizedLoginPayload): Promise<AuthUser> => {
       const response = await loginApi(payload);
       queryClient.clear();
-      setAccessToken(response.accessToken);
+      setAccessToken(response.tokens.accessToken);
+      setCsrfToken(response.tokens.csrfToken);
       setUser(response.user);
       setStatus('authenticated');
       return response.user;
@@ -88,7 +106,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await logoutApi();
+      if (getCsrfToken()) {
+        await logoutApi();
+      }
     } catch {
       // Logout must always clear client session even if network call fails
     } finally {
