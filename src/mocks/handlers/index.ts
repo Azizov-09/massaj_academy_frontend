@@ -2,6 +2,7 @@ import { authHandlers } from './auth';
 import { categoryHandlers } from './categories';
 import { dashboardHandlers } from './dashboard';
 import { lessonHandlers } from './lessons';
+import { permissionHandlers } from './permissions';
 import { uploadHandlers } from './uploads';
 import { userHandlers } from './users';
 
@@ -11,5 +12,6 @@ export const handlers = [
   ...categoryHandlers,
   ...lessonHandlers,
   ...uploadHandlers,
+  ...permissionHandlers,
   ...userHandlers,
 ];

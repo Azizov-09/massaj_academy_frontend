@@ -2,24 +2,28 @@ export interface ApiErrorPayload {
   code?: string;
   message?: string;
   fieldErrors?: Record<string, string>;
+  [key: string]: unknown;
 }
 
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly fieldErrors?: Record<string, string>;
+  readonly payload?: ApiErrorPayload | null;
 
   constructor(
     status: number,
     message: string,
     code = 'API_ERROR',
     fieldErrors?: Record<string, string>,
+    payload?: ApiErrorPayload | null,
   ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.fieldErrors = fieldErrors;
+    this.payload = payload;
   }
 }
 
@@ -42,7 +46,7 @@ export function normalizeApiError(status: number, payload?: ApiErrorPayload | nu
   const message =
     payload?.message && payload.message.trim().length > 0 ? payload.message : fallbackMessage;
   const code = payload?.code ?? `HTTP_${status}`;
-  return new ApiError(status, message, code, payload?.fieldErrors);
+  return new ApiError(status, message, code, payload?.fieldErrors, payload);
 }
 
 export function getErrorMessage(error: unknown): string {

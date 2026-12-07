@@ -4,6 +4,7 @@ import {
   mockDb,
   pushActivity,
   stripPassword,
+  syncUserAccessCounts,
   type MockUserEntry,
 } from '../db';
 
@@ -43,6 +44,11 @@ export const userHandlers = [
     const search = (url.searchParams.get('search') ?? '').trim().toLowerCase();
     const status = url.searchParams.get('status') ?? 'ALL';
     const accessMode = url.searchParams.get('accessMode') ?? 'ALL_MODES';
+
+    // Sync access counts before sorting & filtering
+    for (const u of mockDb.users) {
+      syncUserAccessCounts(u.id);
+    }
 
     // Show non-admin learners or all users sorted newest first
     let filtered = [...mockDb.users].sort(
@@ -110,6 +116,7 @@ export const userHandlers = [
       );
     }
 
+    syncUserAccessCounts(target.id);
     return HttpResponse.json(stripPassword(target));
   }),
 
@@ -226,6 +233,7 @@ export const userHandlers = [
       `${currentUser.firstName} ${currentUser.lastName}`,
     );
 
+    syncUserAccessCounts(target.id);
     return HttpResponse.json(stripPassword(target));
   }),
 
@@ -313,6 +321,7 @@ export const userHandlers = [
       `${currentUser.firstName} ${currentUser.lastName}`,
     );
 
+    syncUserAccessCounts(target.id);
     return HttpResponse.json(stripPassword(target));
   }),
 
