@@ -11,10 +11,16 @@ export const learningHandlers = [
     await delay(100);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.status === 'BLOCKED') {
-      return HttpResponse.json({ code: 'ACCOUNT_BLOCKED', message: 'Hisobingiz bloklangan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'ACCOUNT_BLOCKED', message: 'Hisobingiz bloklangan.' },
+        { status: 403 },
+      );
     }
 
     const accessibleLessons = getAccessibleLessonsForUser(user.id);
@@ -62,10 +68,16 @@ export const learningHandlers = [
     await delay(90);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.status === 'BLOCKED') {
-      return HttpResponse.json({ code: 'ACCOUNT_BLOCKED', message: 'Hisobingiz bloklangan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'ACCOUNT_BLOCKED', message: 'Hisobingiz bloklangan.' },
+        { status: 403 },
+      );
     }
 
     const categoryId = String(params['categoryId']);
@@ -121,7 +133,10 @@ export const learningHandlers = [
     await delay(70);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
 
     syncUserAccessCounts(user.id);

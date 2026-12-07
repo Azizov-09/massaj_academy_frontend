@@ -2,13 +2,7 @@ import type { Lesson, VideoProcessingStatus } from '@/entities/lesson/model/type
 import { httpClient } from '@/shared/api/http-client';
 
 export type UploadLifecycleStage =
-  | 'IDLE'
-  | 'UPLOADING'
-  | 'UPLOADED'
-  | 'PROCESSING'
-  | 'READY'
-  | 'FAILED'
-  | 'CANCELLED';
+  'IDLE' | 'UPLOADING' | 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED' | 'CANCELLED';
 
 export interface InitiateUploadRequest {
   categoryId: string;
@@ -75,14 +69,17 @@ export async function uploadVideoPartApi(
   chunk: Blob,
   signal?: AbortSignal,
 ): Promise<UploadPartResponse> {
-  const formData = new FormData();
-  formData.append('partNumber', String(partNumber));
-  formData.append('chunk', chunk);
-
-  return httpClient.put<UploadPartResponse>(`/admin/uploads/${uploadId}/parts/${partNumber}`, formData, {
-    signal,
-    timeoutMs: 60_000,
-  });
+  return httpClient.put<UploadPartResponse>(
+    `/admin/uploads/${uploadId}/parts/${partNumber}`,
+    chunk,
+    {
+      headers: {
+        'Content-Type': 'application/octet-stream',
+      },
+      signal,
+      timeoutMs: 60_000,
+    },
+  );
 }
 
 export async function completeVideoUploadApi(

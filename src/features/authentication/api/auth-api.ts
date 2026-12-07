@@ -14,10 +14,11 @@ export async function loginApi(payload: NormalizedLoginPayload): Promise<AuthRes
   });
 }
 
-export async function refreshSessionApi(): Promise<AuthResponse> {
+export async function refreshSessionApi(signal?: AbortSignal): Promise<AuthResponse> {
   return httpClient.post<AuthResponse>('/auth/refresh', undefined, {
     skipAuth: true,
     skipAuthRefresh: true,
+    signal,
   });
 }
 
@@ -27,6 +28,6 @@ export async function logoutApi(): Promise<{ success: boolean }> {
   });
 }
 
-export async function fetchCurrentUserApi(): Promise<{ user: AuthUser }> {
-  return httpClient.get<{ user: AuthUser }>('/auth/me');
+export async function fetchCurrentUserApi(signal?: AbortSignal): Promise<{ user: AuthUser }> {
+  return httpClient.get<{ user: AuthUser }>('/auth/me', { signal });
 }

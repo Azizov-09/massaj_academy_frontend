@@ -183,11 +183,7 @@ export default function LessonPlayerPage() {
                             : 'bg-surface-muted text-text-secondary',
                         )}
                       >
-                        {isCurrent ? (
-                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          idx + 1
-                        )}
+                        {isCurrent ? <Play className="h-3.5 w-3.5" aria-hidden="true" /> : idx + 1}
                       </div>
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <p className="line-clamp-2 text-xs font-semibold text-text-primary">

@@ -8,11 +8,11 @@ Ushbu hujjat frontend jamoasi tomonidan ishlab chiqilgan barcha API adapterlari,
 
 ## 1. Environment Variables
 
-| O‘zgaruvchi | Tavsif | Mock Dev qiymat | Production qiymat |
-| --- | --- | --- | --- |
-| `VITE_API_BASE_URL` | API bazaviy manzili | `/api` | Backend API URL (masalan `https://api.massajacademy.uz/api`) |
-| `VITE_APP_NAME` | Platforma nomi | `MASSAJ ACADEMY` | `MASSAJ ACADEMY` |
-| `VITE_USE_MOCK` | MSW mock worker yoqilishi | `true` | `false` (build’da `import.meta.env.DEV` sababli avtomatik chiqarib tashlanadi) |
+| O‘zgaruvchi         | Tavsif                    | Mock Dev qiymat  | Production qiymat                                                              |
+| ------------------- | ------------------------- | ---------------- | ------------------------------------------------------------------------------ |
+| `VITE_API_BASE_URL` | API bazaviy manzili       | `/api`           | Backend API URL (masalan `https://api.massajacademy.uz/api`)                   |
+| `VITE_APP_NAME`     | Platforma nomi            | `MASSAJ ACADEMY` | `MASSAJ ACADEMY`                                                               |
+| `VITE_USE_MOCK`     | MSW mock worker yoqilishi | `true`           | `false` (build’da `import.meta.env.DEV` sababli avtomatik chiqarib tashlanadi) |
 
 ---
 
@@ -54,7 +54,7 @@ Barcha UI komponentlar faqat quyidagi feature/shared API qatlamlariga murojaat q
 
 6. **Video Upload & Media Processing (`src/features/video-upload/api/upload-api.ts`)**
    - `initiateVideoUploadApi`, `initiateVideoReplacementApi`, `uploadVideoPartApi`, `completeVideoUploadApi`, `cancelVideoUploadApi`, `getMediaProcessingStatusApi`, `retryMediaProcessingApi`
-   - *Backend talabi:* katta fayllarni `Blob.slice` orqali bo‘laklab (presigned multipart yoki chunk upload) qabul qilish, transcoding holatini `PROCESSING -> READY | FAILED` ko‘rinishida qaytarish.
+   - _Backend talabi:_ katta fayllarni `Blob.slice` orqali bo‘laklab (presigned multipart yoki chunk upload) qabul qilish, transcoding holatini `PROCESSING -> READY | FAILED` ko‘rinishida qaytarish.
 
 7. **User Management (`src/features/user-management/api/user-api.ts`)**
    - `listUsersApi` (server-side pagination + search + status + accessMode filters), `getUserDetailApi`, `createUserApi`, `updateUserApi`, `updateUserPasswordApi`, `toggleUserStatusApi`, `deleteUserApi`
@@ -65,11 +65,11 @@ Barcha UI komponentlar faqat quyidagi feature/shared API qatlamlariga murojaat q
 
 9. **Learning Portal (`src/features/learning-progress/api/learning-api.ts`)**
    - `getLearningCategoriesApi`, `getLearningCategoryDetailApi`, `getLearningProfileApi`
-   - *Backend talabi:* ruxsatsiz category/lesson nomlari, thumbnail URL’lari, draft/processing/failed darsliklar API javobida mutlaqo qaytmasligi kerak.
+   - _Backend talabi:_ ruxsatsiz category/lesson nomlari, thumbnail URL’lari, draft/processing/failed darsliklar API javobida mutlaqo qaytmasligi kerak.
 
 10. **Protected Playback & Progress (`src/features/video-playback/api/playback-api.ts`)**
     - `getLessonForPlayerApi`, `createPlaybackSessionApi`, `refreshPlaybackSessionApi`, `saveLessonProgressApi`
-    - *Backend talabi:* haqiqiy media himoyasi (vaqtinchalik signed HLS manifest/segment URL’lari, ruxsat bekor qilinganda session refreshni `403` bilan to‘xtatish) server tomonda ta’minlanishi shart. Frontenddagi `hls.js` va MP4 adapteri `streamType: 'hls' | 'mp4'` ni to‘g‘ridan-to‘g‘ri qo‘llab-quvvatlaydi.
+    - _Backend talabi:_ haqiqiy media himoyasi (vaqtinchalik signed HLS manifest/segment URL’lari, ruxsat bekor qilinganda session refreshni `403` bilan to‘xtatish) server tomonda ta’minlanishi shart. Frontenddagi `hls.js` va MP4 adapteri `streamType: 'hls' | 'mp4'` ni to‘g‘ridan-to‘g‘ri qo‘llab-quvvatlaydi.
 
 11. **Admin Settings (`src/features/settings/api/settings-api.ts`)**
     - `getAdminSettingsApi`, `updateAdminPasswordApi` (joriy parol tekshiruvi va session invalidatsiyasi bilan), `updatePlatformSettingsApi`.

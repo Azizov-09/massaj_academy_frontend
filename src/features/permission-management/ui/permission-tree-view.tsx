@@ -13,13 +13,7 @@ import {
   type TriState,
 } from '../model/permission-tree';
 
-function TriStateCheckbox({
-  state,
-  disabled,
-}: {
-  state: TriState;
-  disabled?: boolean;
-}) {
+function TriStateCheckbox({ state, disabled }: { state: TriState; disabled?: boolean }) {
   return (
     <span
       aria-hidden="true"
@@ -85,10 +79,7 @@ export function PermissionTreeView({
       .filter((c): c is PermissionTreeCategory => c !== null);
   }, [categories, normalizedQuery]);
 
-  const globalState = useMemo(
-    () => getGlobalCheckState(access, categories),
-    [access, categories],
-  );
+  const globalState = useMemo(() => getGlobalCheckState(access, categories), [access, categories]);
 
   // Ordered list of visible focusable treeitem node ids for ArrowUp/ArrowDown navigation
   const visibleNodeIds = useMemo(() => {
@@ -173,12 +164,7 @@ export function PermissionTreeView({
   };
 
   return (
-    <div
-      ref={treeRef}
-      role="tree"
-      aria-label="Darsliklarga ruxsat daraxti"
-      className="space-y-3"
-    >
+    <div ref={treeRef} role="tree" aria-label="Darsliklarga ruxsat daraxti" className="space-y-3">
       {/* Root: Hammasini tanlash */}
       <div
         role="treeitem"
@@ -325,10 +311,7 @@ export function PermissionTreeView({
                             className="flex cursor-pointer flex-wrap items-center justify-between gap-2 py-3 pr-4 pl-10 transition-colors hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-primary-text sm:pl-12"
                           >
                             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                              <TriStateCheckbox
-                                state={checked}
-                                disabled={access.mode === 'ALL'}
-                              />
+                              <TriStateCheckbox state={checked} disabled={access.mode === 'ALL'} />
                               <Video
                                 className="h-4 w-4 shrink-0 text-text-secondary"
                                 aria-hidden="true"

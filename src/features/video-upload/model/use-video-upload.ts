@@ -76,7 +76,9 @@ export function useVideoUploadController() {
   const invalidateCategoryData = useCallback(
     async (categoryId: string) => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.admin.categoryDetail(userId, categoryId) }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.admin.categoryDetail(userId, categoryId),
+        }),
         queryClient.invalidateQueries({ queryKey: ['admin', userId, 'categories'] }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboard(userId) }),
       ]);
@@ -96,21 +98,15 @@ export function useVideoUploadController() {
 
           if (statusRes.processingStatus === 'READY') {
             setStage('READY');
-            setUploadedLesson((prev) =>
-              prev ? { ...prev, processingStatus: 'READY' } : prev,
-            );
+            setUploadedLesson((prev) => (prev ? { ...prev, processingStatus: 'READY' } : prev));
             await invalidateCategoryData(categoryId);
             return;
           }
 
           if (statusRes.processingStatus === 'FAILED') {
             setStage('FAILED');
-            setErrorMessage(
-              statusRes.errorMessage ?? 'Videoni qayta ishlashda xatolik yuz berdi.',
-            );
-            setUploadedLesson((prev) =>
-              prev ? { ...prev, processingStatus: 'FAILED' } : prev,
-            );
+            setErrorMessage(statusRes.errorMessage ?? 'Videoni qayta ishlashda xatolik yuz berdi.');
+            setUploadedLesson((prev) => (prev ? { ...prev, processingStatus: 'FAILED' } : prev));
             await invalidateCategoryData(categoryId);
             return;
           }

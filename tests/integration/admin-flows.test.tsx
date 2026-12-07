@@ -84,7 +84,7 @@ describe('MSW Integration Flows (Phases 2, 3, 4, 6)', () => {
     expect(await screen.findByText('Yuz va bosh massaji')).toBeInTheDocument();
   });
 
-  it('creates and reorders lessons inside /admin/categories/:categoryId via MSW', async () => {
+  it('uploads a lesson and reorders lessons inside /admin/categories/:categoryId via MSW', async () => {
     signInMockAdmin();
     renderTestApp('/admin/categories/cat-1');
 
@@ -94,7 +94,16 @@ describe('MSW Integration Flows (Phases 2, 3, 4, 6)', () => {
     fireEvent.change(screen.getByLabelText('Video nomi *'), {
       target: { value: 'Yakuniy oyoq relaksatsiyasi' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Saqlash' }));
+
+    const fileInput = screen.getByLabelText('Video faylini tanlash') as HTMLInputElement;
+    const videoFile = new File([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], 'yakuniy.webm', {
+      type: 'video/webm',
+    });
+    fireEvent.change(fileInput, { target: { files: [videoFile] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Yuklashni boshlash' }));
+
+    expect(await screen.findByText('100% (Tayyor)', {}, { timeout: 8000 })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Yopish' }));
 
     expect(
       await screen.findByRole('heading', { name: 'Yakuniy oyoq relaksatsiyasi' }),
@@ -112,7 +121,7 @@ describe('MSW Integration Flows (Phases 2, 3, 4, 6)', () => {
         .sort((a, b) => a.sortOrder - b.sortOrder);
       expect(cat1Lessons[0]?.title).toBe('Tovon va axill payi texnikasi');
     });
-  });
+  }, 12_000);
 
   it('supports server-side pagination and user creation with one-time credentials dialog', async () => {
     signInMockAdmin();

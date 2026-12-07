@@ -291,7 +291,11 @@ export function ProtectedVideoPlayer({
             const el = e.currentTarget;
             if (Number.isFinite(el.duration) && el.duration > 0) {
               setDuration(el.duration);
-              if (!appliedResumeRef.current && initialResumeSeconds > 0 && initialResumeSeconds < el.duration - 2) {
+              if (
+                !appliedResumeRef.current &&
+                initialResumeSeconds > 0 &&
+                initialResumeSeconds < el.duration - 2
+              ) {
                 el.currentTime = initialResumeSeconds;
                 setCurrentTime(initialResumeSeconds);
               }
@@ -336,11 +340,7 @@ export function ProtectedVideoPlayer({
             </div>
             <p className="max-w-md text-sm font-medium">{errorMsg}</p>
             {!isRevoked ? (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setReloadKey((k) => k + 1)}
-              >
+              <Button type="button" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 Qayta urinish
               </Button>

@@ -6,10 +6,16 @@ export const settingsHandlers = [
     await delay(80);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     return HttpResponse.json({
@@ -29,10 +35,16 @@ export const settingsHandlers = [
     await delay(110);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as {
@@ -73,7 +85,11 @@ export const settingsHandlers = [
       mockDb.activeRefreshUserId = null;
     }
 
-    pushActivity('ADMIN_PASSWORD_CHANGED', 'Administrator paroli yangilandi', `${user.firstName} ${user.lastName}`);
+    pushActivity(
+      'ADMIN_PASSWORD_CHANGED',
+      'Administrator paroli yangilandi',
+      `${user.firstName} ${user.lastName}`,
+    );
 
     return HttpResponse.json({
       success: true,
@@ -85,23 +101,36 @@ export const settingsHandlers = [
     await delay(90);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as { platformName?: string };
     const name = body.platformName?.trim() ?? '';
     if (name.length < 2) {
       return HttpResponse.json(
-        { code: 'VALIDATION_ERROR', message: 'Platforma nomi kamida 2 ta belgidan iborat bo‘lishi kerak.' },
+        {
+          code: 'VALIDATION_ERROR',
+          message: 'Platforma nomi kamida 2 ta belgidan iborat bo‘lishi kerak.',
+        },
         { status: 422 },
       );
     }
 
     mockDb.platformSettings.platformName = name;
-    pushActivity('PLATFORM_SETTINGS_UPDATED', `Platforma nomi yangilandi: ${name}`, `${user.firstName} ${user.lastName}`);
+    pushActivity(
+      'PLATFORM_SETTINGS_UPDATED',
+      `Platforma nomi yangilandi: ${name}`,
+      `${user.firstName} ${user.lastName}`,
+    );
 
     return HttpResponse.json({
       platform: {

@@ -39,27 +39,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [resetSession]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
 
     async function bootstrapAuth() {
       try {
         if (getAccessToken()) {
-          const me = await fetchCurrentUserApi();
-          if (!cancelled) {
+          const me = await fetchCurrentUserApi(controller.signal);
+          if (!controller.signal.aborted) {
             setUser(me.user);
             setStatus('authenticated');
           }
           return;
         }
 
-        const refreshed = await refreshSessionApi();
-        if (!cancelled) {
+        const refreshed = await refreshSessionApi(controller.signal);
+        if (!controller.signal.aborted) {
           setAccessToken(refreshed.accessToken);
           setUser(refreshed.user);
           setStatus('authenticated');
         }
       } catch {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           clearAccessToken();
           setUser(null);
           setStatus('unauthenticated');
@@ -70,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void bootstrapAuth();
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, []);
 

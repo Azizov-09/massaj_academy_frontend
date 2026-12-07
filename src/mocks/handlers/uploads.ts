@@ -1,11 +1,6 @@
 import { delay, http, HttpResponse } from 'msw';
 import type { Lesson } from '@/entities/lesson/model/types';
-import {
-  authenticateRequest,
-  mockDb,
-  pushActivity,
-  syncCategoryLessonCounts,
-} from '../db';
+import { authenticateRequest, mockDb, pushActivity, syncCategoryLessonCounts } from '../db';
 
 const CHUNK_SIZE_BYTES = 512 * 1024;
 const MAX_MOCK_BLOB_STORE_BYTES = 25 * 1024 * 1024;
@@ -26,17 +21,26 @@ export const uploadHandlers = [
     await delay(80);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as InitiateBody;
     const categoryId = body.categoryId ?? '';
     const category = mockDb.categories.find((c) => c.id === categoryId);
     if (!category) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Bo‘lim topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Bo‘lim topilmadi.' },
+        { status: 404 },
+      );
     }
 
     const fileSize = Math.max(1, Number(body.fileSize) || 1);
@@ -75,15 +79,24 @@ export const uploadHandlers = [
     await delay(80);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const lesson = mockDb.lessons.find((l) => l.id === params['lessonId']);
     if (!lesson) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Videodars topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Videodars topilmadi.' },
+        { status: 404 },
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as InitiateBody;
@@ -122,10 +135,16 @@ export const uploadHandlers = [
     await delay(90);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const session = mockDb.uploadSessions.get(String(params['uploadId']));
@@ -145,10 +164,9 @@ export const uploadHandlers = [
 
     const partNumber = Number(params['partNumber']) || 1;
     if (session.fileSize <= MAX_MOCK_BLOB_STORE_BYTES) {
-      const formData = await request.formData().catch(() => null);
-      const chunk = formData?.get('chunk');
-      if (chunk instanceof Blob) {
-        session.parts.set(partNumber, chunk);
+      const buffer = await request.arrayBuffer().catch(() => null);
+      if (buffer && buffer.byteLength > 0) {
+        session.parts.set(partNumber, new Blob([buffer], { type: session.mimeType }));
       }
     }
 
@@ -162,10 +180,16 @@ export const uploadHandlers = [
     await delay(100);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const session = mockDb.uploadSessions.get(String(params['uploadId']));
@@ -190,7 +214,10 @@ export const uploadHandlers = [
     if (session.isReplacement) {
       const existing = mockDb.lessons.find((l) => l.id === session.lessonId);
       if (!existing) {
-        return HttpResponse.json({ code: 'NOT_FOUND', message: 'Videodars topilmadi.' }, { status: 404 });
+        return HttpResponse.json(
+          { code: 'NOT_FOUND', message: 'Videodars topilmadi.' },
+          { status: 404 },
+        );
       }
       // Keep existing lesson published state & metadata while replacement processes
       existing.durationSeconds = session.durationSeconds;
@@ -198,7 +225,11 @@ export const uploadHandlers = [
       existing.processingStatus = 'PROCESSING';
       existing.updatedAt = now;
       lesson = existing;
-      pushActivity('LESSON_REPLACED', `Video almashtirildi: ${lesson.title}`, `${user.firstName} ${user.lastName}`);
+      pushActivity(
+        'LESSON_REPLACED',
+        `Video almashtirildi: ${lesson.title}`,
+        `${user.firstName} ${user.lastName}`,
+      );
     } else {
       const existingInCat = mockDb.lessons.filter((l) => l.categoryId === session.categoryId);
       const maxOrder = existingInCat.reduce((max, l) => Math.max(max, l.sortOrder), 0);
@@ -218,7 +249,11 @@ export const uploadHandlers = [
       };
       mockDb.lessons.push(lesson);
       syncCategoryLessonCounts();
-      pushActivity('LESSON_UPLOADED', `Yangi videodars yuklandi: ${lesson.title}`, `${user.firstName} ${user.lastName}`);
+      pushActivity(
+        'LESSON_UPLOADED',
+        `Yangi videodars yuklandi: ${lesson.title}`,
+        `${user.firstName} ${user.lastName}`,
+      );
     }
 
     mockDb.processingPollCounts.set(lesson.id, 0);
@@ -231,10 +266,16 @@ export const uploadHandlers = [
     await delay(50);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const session = mockDb.uploadSessions.get(String(params['uploadId']));
@@ -251,10 +292,16 @@ export const uploadHandlers = [
     await delay(80);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const lessonId = String(params['lessonId']);
@@ -297,10 +344,16 @@ export const uploadHandlers = [
     await delay(90);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const lesson = mockDb.lessons.find((l) => l.id === params['lessonId']);
@@ -311,7 +364,11 @@ export const uploadHandlers = [
     lesson.processingStatus = 'PROCESSING';
     lesson.updatedAt = new Date().toISOString();
     mockDb.processingPollCounts.set(lesson.id, 0);
-    pushActivity('MEDIA_RETRY', `Video qayta ishlashga yuborildi: ${lesson.title}`, `${user.firstName} ${user.lastName}`);
+    pushActivity(
+      'MEDIA_RETRY',
+      `Video qayta ishlashga yuborildi: ${lesson.title}`,
+      `${user.firstName} ${user.lastName}`,
+    );
 
     return HttpResponse.json({ lesson });
   }),

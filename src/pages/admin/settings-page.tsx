@@ -206,11 +206,7 @@ export default function AdminSettingsPage() {
             </div>
           </CardHeader>
           <CardContent className="border-t border-border pt-6">
-            <form
-              onSubmit={handleSubmitPwd(handleChangePassword)}
-              className="space-y-4"
-              noValidate
-            >
+            <form onSubmit={handleSubmitPwd(handleChangePassword)} className="space-y-4" noValidate>
               <div className="space-y-2">
                 <Label htmlFor="settings-current-password">Joriy parol *</Label>
                 <div className="relative">
@@ -226,7 +222,9 @@ export default function AdminSettingsPage() {
                   <button
                     type="button"
                     onClick={() => setShowCurrent((prev) => !prev)}
-                    aria-label={showCurrent ? 'Joriy parolni yashirish' : 'Joriy parolni ko‘rsatish'}
+                    aria-label={
+                      showCurrent ? 'Joriy parolni yashirish' : 'Joriy parolni ko‘rsatish'
+                    }
                     className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-text-secondary hover:bg-surface-muted hover:text-text-primary"
                   >
                     {showCurrent ? (
@@ -269,9 +267,7 @@ export default function AdminSettingsPage() {
                   </button>
                 </div>
                 {pwdErrors.newPassword ? (
-                  <p className="text-xs font-medium text-danger">
-                    {pwdErrors.newPassword.message}
-                  </p>
+                  <p className="text-xs font-medium text-danger">{pwdErrors.newPassword.message}</p>
                 ) : null}
               </div>
 

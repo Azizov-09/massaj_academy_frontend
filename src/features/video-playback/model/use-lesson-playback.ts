@@ -73,7 +73,10 @@ export function useThrottledLessonProgress(lessonId: string) {
 
   useEffect(() => {
     return () => {
-      if (latestStateRef.current && latestStateRef.current.positionSeconds !== lastSavedPosRef.current) {
+      if (
+        latestStateRef.current &&
+        latestStateRef.current.positionSeconds !== lastSavedPosRef.current
+      ) {
         void saveLessonProgressApi(lessonId, latestStateRef.current).catch(() => undefined);
       }
     };

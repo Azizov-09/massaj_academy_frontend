@@ -26,7 +26,10 @@ export function LearningLayout() {
             <BrandLogo size="sm" />
           </NavLink>
 
-          <nav aria-label="O‘quvchi navigatsiyasi" className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <nav
+            aria-label="O‘quvchi navigatsiyasi"
+            className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+          >
             <NavLink
               to={ROUTES.LEARNING_HOME}
               end={false}
@@ -67,12 +70,7 @@ export function LearningLayout() {
               </span>
             </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void handleLogout()}
-            >
+            <Button type="button" variant="outline" size="sm" onClick={() => void handleLogout()}>
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Chiqish</span>
             </Button>

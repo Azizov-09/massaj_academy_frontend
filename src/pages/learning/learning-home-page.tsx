@@ -66,9 +66,7 @@ export default function LearningHomePage() {
                   </div>
                 )}
                 <div className="absolute top-3 left-3">
-                  <Badge variant="default">
-                    {category.accessibleLessonsCount} ta dars
-                  </Badge>
+                  <Badge variant="default">{category.accessibleLessonsCount} ta dars</Badge>
                 </div>
               </div>
 
@@ -84,7 +82,8 @@ export default function LearningHomePage() {
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
                     <span className="inline-flex items-center gap-1">
                       <PlayCircle className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
-                      {category.completedLessonsCount} / {category.accessibleLessonsCount} tugallangan
+                      {category.completedLessonsCount} / {category.accessibleLessonsCount}{' '}
+                      tugallangan
                     </span>
                     {category.totalDurationSeconds > 0 ? (
                       <span className="inline-flex items-center gap-1">

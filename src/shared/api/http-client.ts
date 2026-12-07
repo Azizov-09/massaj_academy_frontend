@@ -128,7 +128,8 @@ async function executeFetch<T>(
   }
 
   const requestHeaders = new Headers(headers);
-  if (body !== undefined && !(body instanceof FormData) && !requestHeaders.has('Content-Type')) {
+  const isBinaryOrFormBody = body instanceof FormData || body instanceof Blob;
+  if (body !== undefined && !isBinaryOrFormBody && !requestHeaders.has('Content-Type')) {
     requestHeaders.set('Content-Type', 'application/json');
   }
 
@@ -149,7 +150,7 @@ async function executeFetch<T>(
       method,
       headers: requestHeaders,
       credentials: 'include',
-      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+      body: body === undefined ? undefined : isBinaryOrFormBody ? body : JSON.stringify(body),
       signal: controller.signal,
     });
 

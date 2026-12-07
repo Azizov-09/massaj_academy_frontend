@@ -14,16 +14,25 @@ export const permissionHandlers = [
     await delay(90);
     const currentUser = authenticateRequest(request);
     if (!currentUser) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (currentUser.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const targetUserId = String(params['userId']);
     const targetUser = mockDb.users.find((u) => u.id === targetUserId);
     if (!targetUser) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' },
+        { status: 404 },
+      );
     }
 
     syncUserAccessCounts(targetUserId);
@@ -58,16 +67,25 @@ export const permissionHandlers = [
     await delay(110);
     const currentUser = authenticateRequest(request);
     if (!currentUser) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (currentUser.role !== 'ADMIN') {
-      return HttpResponse.json({ code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'FORBIDDEN', message: 'Ruxsat berilmagan.' },
+        { status: 403 },
+      );
     }
 
     const targetUserId = String(params['userId']);
     const targetUser = mockDb.users.find((u) => u.id === targetUserId);
     if (!targetUser) {
-      return HttpResponse.json({ code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' }, { status: 404 });
+      return HttpResponse.json(
+        { code: 'NOT_FOUND', message: 'Foydalanuvchi topilmadi.' },
+        { status: 404 },
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as Partial<UserAccess>;

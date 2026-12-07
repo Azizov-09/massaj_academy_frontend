@@ -13,9 +13,7 @@ export interface AdminSettingsResponse {
   };
 }
 
-export async function getAdminSettingsApi(
-  signal?: AbortSignal,
-): Promise<AdminSettingsResponse> {
+export async function getAdminSettingsApi(signal?: AbortSignal): Promise<AdminSettingsResponse> {
   return httpClient.get<AdminSettingsResponse>('/admin/settings', { signal });
 }
 

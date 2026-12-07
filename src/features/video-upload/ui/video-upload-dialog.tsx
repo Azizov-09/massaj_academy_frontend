@@ -141,9 +141,7 @@ function VideoUploadDialogBody({
 
   const isBusy = stage === 'UPLOADING' || stage === 'UPLOADED' || stage === 'PROCESSING';
   const isDirty = Boolean(
-    selectedFile ||
-      (!replaceLesson && (title.trim() || description.trim())) ||
-      isBusy,
+    selectedFile || (!replaceLesson && (title.trim() || description.trim())) || isBusy,
   );
 
   const requestClose = () => {
@@ -414,9 +412,7 @@ function VideoUploadDialogBody({
             {/* 1. File Upload Progress */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-text-secondary">
-                  1. Faylni serverga yuklash
-                </span>
+                <span className="font-medium text-text-secondary">1. Faylni serverga yuklash</span>
                 <span className="font-semibold text-text-primary">
                   {metrics.percent}% ({formatBytes(metrics.uploadedBytes)} /{' '}
                   {formatBytes(metrics.totalBytes)})

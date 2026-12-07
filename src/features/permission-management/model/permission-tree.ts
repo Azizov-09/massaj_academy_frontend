@@ -97,11 +97,7 @@ export function getLessonInheritanceSource(
   return 'NONE';
 }
 
-export function isLessonChecked(
-  access: UserAccess,
-  categoryId: string,
-  lessonId: string,
-): boolean {
+export function isLessonChecked(access: UserAccess, categoryId: string, lessonId: string): boolean {
   return getLessonInheritanceSource(access, categoryId, lessonId) !== 'NONE';
 }
 
@@ -146,10 +142,7 @@ export function toggleCategoryGrant(
   };
 }
 
-export function needsCategorySplitOnLessonUncheck(
-  access: UserAccess,
-  categoryId: string,
-): boolean {
+export function needsCategorySplitOnLessonUncheck(access: UserAccess, categoryId: string): boolean {
   return access.mode === 'SELECTED' && access.categoryIds.includes(categoryId);
 }
 
@@ -221,7 +214,8 @@ export function computeAccessSummary(
 } {
   if (access.mode === 'ALL') {
     const publishedCategories = categories.filter(
-      (c) => c.isPublished && c.lessons.some((l) => l.isPublished && l.processingStatus === 'READY'),
+      (c) =>
+        c.isPublished && c.lessons.some((l) => l.isPublished && l.processingStatus === 'READY'),
     );
     const totalLessons = publishedCategories.reduce(
       (sum, c) =>

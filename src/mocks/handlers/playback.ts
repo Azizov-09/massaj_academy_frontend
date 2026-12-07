@@ -20,10 +20,16 @@ export const playbackHandlers = [
     await delay(90);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.status === 'BLOCKED') {
-      return HttpResponse.json({ code: 'ACCOUNT_BLOCKED', message: 'Hisobingiz bloklangan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'ACCOUNT_BLOCKED', message: 'Hisobingiz bloklangan.' },
+        { status: 403 },
+      );
     }
 
     const lessonId = String(params['lessonId']);
@@ -103,10 +109,16 @@ export const playbackHandlers = [
     await delay(90);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
     if (user.status === 'BLOCKED') {
-      return HttpResponse.json({ code: 'ACCOUNT_BLOCKED', message: 'Hisobingiz bloklangan.' }, { status: 403 });
+      return HttpResponse.json(
+        { code: 'ACCOUNT_BLOCKED', message: 'Hisobingiz bloklangan.' },
+        { status: 403 },
+      );
     }
 
     const lessonId = String(params['lessonId']);
@@ -151,7 +163,10 @@ export const playbackHandlers = [
       await delay(60);
       const user = authenticateRequest(request);
       if (!user) {
-        return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+        return HttpResponse.json(
+          { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+          { status: 401 },
+        );
       }
 
       const lessonId = String(params['lessonId']);
@@ -201,7 +216,10 @@ export const playbackHandlers = [
     await delay(50);
     const user = authenticateRequest(request);
     if (!user) {
-      return HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' }, { status: 401 });
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Kirish talab qilinadi.' },
+        { status: 401 },
+      );
     }
 
     const lessonId = String(params['lessonId']);
@@ -250,8 +268,7 @@ export const playbackHandlers = [
       );
     }
 
-    const blob =
-      mockDb.uploadedMediaBlobs.get(session.lessonId) ?? (await getSampleVideoBlob());
+    const blob = mockDb.uploadedMediaBlobs.get(session.lessonId) ?? (await getSampleVideoBlob());
     const buffer = await blob.arrayBuffer();
     const totalLength = buffer.byteLength;
     const contentType = blob.type || 'video/webm';
