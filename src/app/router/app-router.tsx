@@ -15,6 +15,7 @@ const AdminUserAccessPage = lazy(() => import('@/pages/admin/user-access-page'))
 const AdminSettingsPage = lazy(() => import('@/pages/admin/settings-page'));
 const LearningHomePage = lazy(() => import('@/pages/learning/learning-home-page'));
 const LearningCategoryPage = lazy(() => import('@/pages/learning/learning-category-page'));
+const LessonPlayerPage = lazy(() => import('@/pages/learning/lesson-player-page'));
 const UserProfilePage = lazy(() => import('@/pages/learning/user-profile-page'));
 const ForbiddenPage = lazy(() => import('@/pages/errors/forbidden-page'));
 const NotFoundPage = lazy(() => import('@/pages/errors/not-found-page'));
@@ -88,6 +89,10 @@ const router = createBrowserRouter([
           {
             path: ROUTES.LEARNING_CATEGORY,
             element: withSuspense(<LearningCategoryPage />),
+          },
+          {
+            path: ROUTES.LEARNING_LESSON,
+            element: withSuspense(<LessonPlayerPage />),
           },
           {
             path: ROUTES.PROFILE,
