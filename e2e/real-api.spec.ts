@@ -3,6 +3,7 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { paceLogin } from './support/login-budget';
 
 const API = 'http://localhost:3000/api/v1';
 const origin = 'http://localhost:5173';
@@ -44,6 +45,7 @@ async function call(path: string, method = 'GET', body?: unknown) {
   return ((await response.json()) as { data: Record<string, unknown> }).data;
 }
 async function signIn(target: Page, credentials: { phone: string; password: string }) {
+  await paceLogin();
   await target.goto('/login');
   await target.getByLabel('Telefon raqami', { exact: true }).fill(credentials.phone);
   await target.getByLabel('Parol', { exact: true }).fill(credentials.password);
@@ -66,6 +68,7 @@ async function grant(
 
 test.describe.serial('Real backend browser integration (MSW disabled)', () => {
   test.beforeAll(async ({ browser }) => {
+    await paceLogin();
     const response = await fetch(API + '/auth/login', {
       method: 'POST',
       headers: { Origin: origin, 'Content-Type': 'application/json' },
@@ -253,18 +256,19 @@ test.describe.serial('Real backend browser integration (MSW disabled)', () => {
       .poll(() => userPage.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime))
       .toBeGreaterThanOrEqual(5);
     const denied = await userPage.evaluate(async (id) => {
-      const t = (await import(String('/src/shared/api/token-store.ts'))) as {
-        getAccessToken: () => string | null;
+      const client = (await import(String('/src/shared/api/http-client.ts'))) as {
+        httpClient: {
+          raw: (path: string, options: { skipAuthRefresh: boolean }) => Promise<Response>;
+        };
       };
       return Promise.all(
-        ['/learning/lessons/' + id, '/admin/users'].map(
-          async (path) =>
-            (
-              await fetch('http://localhost:3000/api/v1' + path, {
-                headers: { Authorization: 'Bearer ' + t.getAccessToken() },
-              })
-            ).status,
-        ),
+        ['/learning/lessons/' + id, '/admin/users'].map(async (path) => {
+          try {
+            return (await client.httpClient.raw(path, { skipAuthRefresh: true })).status;
+          } catch (error) {
+            return (error as { status: number }).status;
+          }
+        }),
       );
     }, otherLessonId);
     expect(denied).toEqual([404, 403]);
@@ -294,18 +298,16 @@ test.describe.serial('Real backend browser integration (MSW disabled)', () => {
     await grant('SELECTED');
     const rejected = await userPage.evaluate(
       async ({ id, url }) => {
-        const t = (await import(String('/src/shared/api/token-store.ts'))) as {
-          getAccessToken: () => string | null;
+        const client = (await import(String('/src/shared/api/http-client.ts'))) as {
+          httpClient: { post: (path: string) => Promise<unknown> };
         };
         const targetUrl = url.startsWith('http') ? url : 'http://localhost:3000' + url;
         return [
           (await fetch(targetUrl)).status,
-          (
-            await fetch('http://localhost:3000/api/v1/learning/lessons/' + id + '/playback', {
-              method: 'POST',
-              headers: { Authorization: 'Bearer ' + t.getAccessToken() },
-            })
-          ).status,
+          await client.httpClient.post('/learning/lessons/' + id + '/playback').then(
+            () => 200,
+            (error: { status: number }) => error.status,
+          ),
         ];
       },
       { id: lessonId, url: signed.url },
