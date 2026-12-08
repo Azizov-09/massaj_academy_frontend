@@ -46,6 +46,6 @@ Install the exact Playwright Chromium with `pnpm exec playwright install chromiu
 
 ## Limits
 
-The backend contract has search and pagination but no USER status/accessMode or category publication query filters. Those cannot be represented as server filters without a future backend contract extension. Accessible totals can require several protected requests because there is no aggregation endpoint. The main development admin password must remain unchanged; successful real password rotation should be tested with an isolated admin deployment, while the regression suite covers its request/session behavior.
+V6 extends the real USER list contract with validated status/accessMode filters and adds admin-only draft cover/thumbnail preview endpoints. Category publication filtering is applied to the complete fetched category collection. Accessible totals can require several protected requests because there is no aggregation endpoint. Successful password rotation now runs through the isolated seeded DEMO_ADMIN; its updated password is saved only to the ignored recovery manifest. The main development admin password remains unchanged. See FINAL_VERIFICATION.md for current results.
 
 Production HTTPS, Docker deployment and backup restore are outside this local frontend acceptance. Never interpret local full-stack success as production certification. Actual command outcomes and any remaining failures are recorded in the final verification report.

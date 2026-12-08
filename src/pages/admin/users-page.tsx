@@ -12,7 +12,7 @@ import {
   Trash2,
   UserPlus,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { UserRecord, UserStatus } from '@/entities/user/model/types';
 import {
@@ -110,11 +110,17 @@ export default function AdminUsersPage() {
     }
   }, [searchParams, setSearchParams]);
 
-  const queryLimit = filterPreset === 'ALL' ? PAGE_LIMIT : 50;
   const { data, isLoading, isError, error, refetch } = useUsersQuery({
-    page: filterPreset === 'ALL' ? page : 1,
-    limit: queryLimit,
+    page,
+    limit: PAGE_LIMIT,
     search: debouncedSearch,
+    status: filterPreset === 'ACTIVE' || filterPreset === 'BLOCKED' ? filterPreset : undefined,
+    accessMode:
+      filterPreset === 'ACCESS_ALL'
+        ? 'ALL'
+        : filterPreset === 'ACCESS_SELECTED'
+          ? 'SELECTED'
+          : undefined,
   });
 
   const toggleStatusMutation = useToggleUserStatusMutation();
@@ -152,21 +158,7 @@ export default function AdminUsersPage() {
     }
   };
 
-  const users = useMemo(() => {
-    const items = data?.items ?? [];
-    switch (filterPreset) {
-      case 'ACTIVE':
-        return items.filter((u) => u.status === 'ACTIVE');
-      case 'BLOCKED':
-        return items.filter((u) => u.status === 'BLOCKED');
-      case 'ACCESS_ALL':
-        return items.filter((u) => u.accessMode === 'ALL');
-      case 'ACCESS_SELECTED':
-        return items.filter((u) => u.accessMode === 'SELECTED');
-      default:
-        return items;
-    }
-  }, [data?.items, filterPreset]);
+  const users = data?.items ?? [];
 
   const meta = data?.meta;
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / (meta.limit || PAGE_LIMIT))) : 1;
@@ -466,7 +458,7 @@ export default function AdminUsersPage() {
             })}
           </div>
 
-          {filterPreset === 'ALL' && meta && totalPages > 1 ? (
+          {meta && totalPages > 1 ? (
             <div className="flex flex-col items-center justify-between gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 sm:flex-row">
               <p className="text-xs text-text-secondary">
                 Jami {meta.total} ta foydalanuvchi • Sahifa {meta.page} / {totalPages}

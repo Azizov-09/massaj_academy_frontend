@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import type { PublicationStatus } from '@/entities/category/model/types';
+import type { PublicationStatus, Category } from '@/entities/category/model/types';
 import type { AdminLesson } from '@/entities/lesson/model/types';
 import { formatBytes, formatDuration } from '@/shared/lib/format';
 import {
@@ -24,10 +24,12 @@ interface LessonFormDialogProps {
   onOpenChange: (open: boolean) => void;
   initialLesson?: AdminLesson | null;
   isPending?: boolean;
+  categories?: Category[];
   onSubmitValues: (values: {
     title: string;
     description: string | null;
     status: PublicationStatus;
+    categoryId?: string;
   }) => Promise<void> | void;
 }
 
@@ -36,11 +38,13 @@ function LessonFormBody({
   isPending,
   onClose,
   onSubmitValues,
+  categories,
 }: {
   initialLesson: AdminLesson | null;
   isPending: boolean;
   onClose: () => void;
   onSubmitValues: LessonFormDialogProps['onSubmitValues'];
+  categories: Category[];
 }) {
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const canPublish = !initialLesson || initialLesson.mediaAsset.processingStatus === 'READY';
@@ -55,6 +59,7 @@ function LessonFormBody({
       title: initialLesson?.title ?? '',
       description: initialLesson?.description ?? '',
       isPublished: initialLesson?.status === 'PUBLISHED',
+      categoryId: initialLesson?.categoryId,
     },
   });
 
@@ -72,6 +77,7 @@ function LessonFormBody({
       title: values.title.trim(),
       description: values.description?.trim() ? values.description.trim() : null,
       status: canPublish && values.isPublished ? 'PUBLISHED' : 'DRAFT',
+      categoryId: values.categoryId,
     });
   };
 
@@ -86,6 +92,22 @@ function LessonFormBody({
       </DialogHeader>
 
       <form onSubmit={handleSubmit(submitForm)} className="space-y-4" noValidate>
+        {categories.length > 0 ? (
+          <div className="space-y-2">
+            <Label htmlFor="lesson-category">Bo‘lim *</Label>
+            <select
+              id="lesson-category"
+              className="h-10 w-full rounded-md border border-border bg-surface px-3 text-sm"
+              {...register('categoryId')}
+            >
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         <div className="space-y-2">
           <Label htmlFor="lesson-title">Video nomi *</Label>
           <Input
@@ -169,12 +191,14 @@ export function LessonFormDialog({
   initialLesson = null,
   isPending = false,
   onSubmitValues,
+  categories = [],
 }: LessonFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         {open ? (
           <LessonFormBody
+            categories={categories}
             key={initialLesson?.id ?? 'new'}
             initialLesson={initialLesson}
             isPending={isPending}

@@ -30,7 +30,7 @@ export default function LessonPlayerPage() {
   const { lessonId = '' } = useParams();
   const { data: lesson, isLoading, isError, error, refetch } = useLessonPlayerQuery(lessonId);
   const { data: categoryData } = useLearningCategoryDetailQuery(lesson?.categoryId ?? '');
-  const { reportProgress } = useThrottledLessonProgress(lessonId);
+  const { reportProgress, syncError } = useThrottledLessonProgress(lessonId);
 
   if (isLoading) {
     return (
@@ -83,6 +83,11 @@ export default function LessonPlayerPage() {
 
   return (
     <div className="space-y-5">
+      {syncError ? (
+        <p role="status" className="text-sm text-danger">
+          Ko‘rish holati saqlanmadi. Aloqa tiklanganda qayta uriniladi.
+        </p>
+      ) : null}
       <div>
         <Button asChild variant="outline" size="sm">
           <Link to={`/learning/categories/${lesson.categoryId}`}>

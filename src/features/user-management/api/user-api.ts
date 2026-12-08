@@ -21,6 +21,8 @@ export interface ListUsersParams {
   page?: number;
   limit?: number;
   search?: string;
+  status?: UserStatus;
+  accessMode?: 'ALL' | 'SELECTED';
 }
 
 export interface UsersListResponse {
@@ -50,6 +52,8 @@ export async function listUsersApi(
       page: params.page ?? 1,
       limit: params.limit ?? 8,
       search: params.search?.trim() ? params.search.trim() : undefined,
+      status: params.status,
+      accessMode: params.accessMode,
     },
     signal,
   });

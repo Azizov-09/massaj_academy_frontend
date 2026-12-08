@@ -19,12 +19,10 @@ export function getCsrfToken(): string | null {
   if (typeof window !== 'undefined') {
     try {
       const stored = window.localStorage.getItem(CSRF_STORAGE_KEY);
-      if (stored) {
-        inMemoryCsrfToken = stored;
-        return stored;
-      }
+      inMemoryCsrfToken = stored;
+      return stored;
     } catch {
-      // sessionStorage may be unavailable in restricted contexts
+      // localStorage may be unavailable in restricted contexts.
     }
   }
   return inMemoryCsrfToken;

@@ -84,7 +84,7 @@ export function useVideoUploadController() {
     async (categoryId: string) => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ['admin', userId, 'categories', categoryId, 'lessons'],
+          queryKey: ['admin', userId, 'category', categoryId, 'lessons'],
         }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.admin.categoryDetail(userId, categoryId),
@@ -296,8 +296,11 @@ export function useVideoUploadController() {
     if (uploadId) {
       try {
         await cancelMediaUploadApi(uploadId);
-      } catch {
-        // Upload may already be completed or cleaned up
+      } catch (error) {
+        activeUploadIdRef.current = uploadId;
+        setStage('FAILED');
+        setErrorMessage(getErrorMessage(error));
+        return;
       }
     }
 

@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchCurrentUserApi } from '@/features/authentication/api/auth-api';
 import { useAuth } from '@/features/authentication/model/use-auth';
 import { queryKeys } from '@/shared/api/query-keys';
-import { getLearningCategoriesApi, getLearningCategoryDetailApi } from '../api/learning-api';
+import { collectPages } from '@/shared/api/pagination';
+import type { Category } from '@/entities/category/model/types';
+import { getLearningCategoryDetailApi } from '../api/learning-api';
 
 export function useLearningCategoriesQuery(filters?: {
   page?: number;
@@ -20,7 +22,12 @@ export function useLearningCategoriesQuery(filters?: {
 
   return useQuery({
     queryKey: queryKeys.learning.categories(userId, normalized),
-    queryFn: ({ signal }) => getLearningCategoriesApi(normalized, signal),
+    queryFn: async ({ signal }) => {
+      const items = await collectPages<Category>('/learning/categories', signal, {
+        search: normalized.search,
+      });
+      return { items, meta: { page: 1, limit: items.length, total: items.length } };
+    },
     enabled: Boolean(user && user.role === 'USER'),
   });
 }

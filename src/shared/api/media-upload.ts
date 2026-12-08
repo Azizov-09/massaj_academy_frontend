@@ -189,6 +189,33 @@ export function uploadChunkToSignedUrl({
   });
 }
 
+export async function waitForMediaReady(id: string, signal?: AbortSignal): Promise<void> {
+  const deadline = Date.now() + 120000;
+  while (Date.now() < deadline) {
+    const status = await getMediaStatusApi(id, signal);
+    if (status.processingStatus === 'READY') return;
+    if (status.processingStatus === 'FAILED')
+      throw new ApiError(
+        422,
+        status.processingError || 'Faylni qayta ishlashda xatolik.',
+        'PROCESSING_FAILED',
+      );
+    await new Promise<void>((resolve, reject) => {
+      const onAbort = () => {
+        clearTimeout(timer);
+        reject(new DOMException('Aborted', 'AbortError'));
+      };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      }, 500);
+      if (signal?.aborted) onAbort();
+      else signal?.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+  throw new ApiError(408, 'Faylni qayta ishlash vaqti tugadi.', 'PROCESSING_TIMEOUT');
+}
+
 export async function uploadMultipartMediaFile({
   file,
   kind,

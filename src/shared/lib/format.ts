@@ -3,11 +3,28 @@ export function formatUzDate(isoDate: string): string {
   if (Number.isNaN(date.getTime())) {
     return '—';
   }
-  return new Intl.DateTimeFormat('uz-UZ', {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Tashkent',
     day: '2-digit',
-    month: 'short',
+    month: '2-digit',
     year: 'numeric',
-  }).format(date);
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const months = [
+    'yanvar',
+    'fevral',
+    'mart',
+    'aprel',
+    'may',
+    'iyun',
+    'iyul',
+    'avgust',
+    'sentabr',
+    'oktabr',
+    'noyabr',
+    'dekabr',
+  ];
+  return `${part('day')}-${months[Number(part('month')) - 1]} ${part('year')}`;
 }
 
 export function formatUzDateTime(isoDate: string): string {
@@ -15,13 +32,12 @@ export function formatUzDateTime(isoDate: string): string {
   if (Number.isNaN(date.getTime())) {
     return '—';
   }
-  return new Intl.DateTimeFormat('uz-UZ', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Tashkent',
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
+  return `${formatUzDate(isoDate)}, ${time}`;
 }
 
 export function formatDuration(totalSeconds: number): string {

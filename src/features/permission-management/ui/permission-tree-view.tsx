@@ -114,6 +114,9 @@ export function PermissionTreeView({
       isExpanded?: boolean;
     },
   ) => {
+    if (event.target instanceof HTMLButtonElement && event.target !== event.currentTarget) return;
+    if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', ' ', 'Enter'].includes(event.key))
+      event.stopPropagation();
     const currentIndex = visibleNodeIds.indexOf(nodeId);
 
     if (event.key === 'ArrowDown') {
@@ -222,7 +225,7 @@ export function PermissionTreeView({
                 className="overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface focus-visible:outline-2 focus-visible:outline-primary-text"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-muted/70 px-3 py-3 sm:px-4">
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <div className="flex min-w-0 flex-1 basis-full items-center gap-2.5 sm:basis-auto">
                     <button
                       type="button"
                       tabIndex={-1}
@@ -255,7 +258,7 @@ export function PermissionTreeView({
                         disabled={access.accessMode === 'ALL'}
                       />
                       <Folder className="h-4 w-4 shrink-0 text-primary-text" aria-hidden="true" />
-                      <span className="truncate text-sm font-bold text-text-primary">
+                      <span className="break-words text-sm font-bold text-text-primary">
                         {category.title}
                       </span>
                     </button>
@@ -313,7 +316,7 @@ export function PermissionTreeView({
                             }
                             className="flex cursor-pointer flex-wrap items-center justify-between gap-2 py-3 pr-4 pl-10 transition-colors hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-primary-text sm:pl-12"
                           >
-                            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <div className="flex min-w-0 flex-1 basis-full items-center gap-2.5 sm:basis-auto">
                               <TriStateCheckbox
                                 state={checked}
                                 disabled={access.accessMode === 'ALL'}
@@ -323,7 +326,7 @@ export function PermissionTreeView({
                                 aria-hidden="true"
                               />
                               <div className="min-w-0">
-                                <p className="truncate text-sm font-medium text-text-primary">
+                                <p className="break-words text-sm font-medium text-text-primary">
                                   {lesson.title}
                                 </p>
                                 <p className="text-[11px] text-text-secondary">

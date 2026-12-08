@@ -13,6 +13,7 @@ export const lessonFormSchema = z.object({
     .optional()
     .or(z.literal('')),
   isPublished: z.boolean(),
+  categoryId: z.string().optional(),
 });
 
 export type LessonFormValues = z.infer<typeof lessonFormSchema>;

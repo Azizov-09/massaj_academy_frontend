@@ -1,5 +1,7 @@
 import {
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
   BookOpen,
   Edit3,
   Eye,
@@ -20,6 +22,7 @@ import {
   useDeleteCategoryMutation,
   useToggleCategoryPublishMutation,
   useUpdateCategoryMutation,
+  useReorderCategoriesMutation,
 } from '@/features/category-management/model/use-categories';
 import {
   CategoryFormDialog,
@@ -80,6 +83,46 @@ export default function AdminCategoriesPage() {
   const updateMutation = useUpdateCategoryMutation(editingCategory?.id ?? '');
   const togglePublishMutation = useToggleCategoryPublishMutation();
   const deleteMutation = useDeleteCategoryMutation();
+  const reorderMutation = useReorderCategoriesMutation();
+  const moveCategory = async (id: string, delta: number) => {
+    const items = [...(data?.items ?? [])];
+    const from = items.findIndex((item) => item.id === id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= items.length) return;
+    [items[from], items[to]] = [items[to]!, items[from]!];
+    try {
+      await reorderMutation.mutateAsync(items.map((item) => item.id));
+    } catch (error) {
+      toast.error('Tartib saqlanmadi', getErrorMessage(error));
+    }
+  };
+  const orderControls = (category: Category) => {
+    const index = data?.items.findIndex((item) => item.id === category.id) ?? -1;
+    const disabled =
+      reorderMutation.isPending || Boolean(debouncedSearch) || statusFilter !== 'ALL';
+    return (
+      <div className="flex gap-1">
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={`${category.title} yuqoriga`}
+          disabled={disabled || index <= 0}
+          onClick={() => void moveCategory(category.id, -1)}
+        >
+          <ArrowUp className="h-4 w-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={`${category.title} pastga`}
+          disabled={disabled || index >= (data?.items.length ?? 0) - 1}
+          onClick={() => void moveCategory(category.id, 1)}
+        >
+          <ArrowDown className="h-4 w-4" />
+        </Button>
+      </div>
+    );
+  };
 
   const handleCreate = async (values: CategoryFormSubmitValues) => {
     try {
@@ -252,7 +295,7 @@ export default function AdminCategoriesPage() {
                 <div className="relative h-36 bg-primary-light/60">
                   <AuthenticatedImage
                     apiPath={
-                      category.coverAssetId ? `/learning/categories/${category.id}/cover` : null
+                      category.coverAssetId ? `/admin/categories/${category.id}/cover` : null
                     }
                     alt={category.title}
                     className="h-full w-full object-cover"
@@ -327,6 +370,7 @@ export default function AdminCategoriesPage() {
                     <span className="text-xs font-medium text-text-secondary">
                       #{category.sortOrder + 1} bo‘lim
                     </span>
+                    {orderControls(category)}
                     <Button asChild size="sm" variant="secondary">
                       <Link to={`/admin/categories/${category.id}`}>
                         Bo‘limga kirish
@@ -350,7 +394,7 @@ export default function AdminCategoriesPage() {
                     <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[var(--radius-control)] bg-primary-light text-primary-text">
                       <AuthenticatedImage
                         apiPath={
-                          category.coverAssetId ? `/learning/categories/${category.id}/cover` : null
+                          category.coverAssetId ? `/admin/categories/${category.id}/cover` : null
                         }
                         alt={category.title}
                         className="h-full w-full object-cover"
@@ -378,6 +422,7 @@ export default function AdminCategoriesPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {orderControls(category)}
                     <Button asChild size="sm" variant="secondary">
                       <Link to={`/admin/categories/${category.id}`}>
                         Bo‘limga kirish

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import type { Category } from '@/entities/category/model/types';
 import { getErrorMessage } from '@/shared/api/errors';
-import { uploadMultipartMediaFile } from '@/shared/api/media-upload';
+import { uploadMultipartMediaFile, waitForMediaReady } from '@/shared/api/media-upload';
 import {
   AuthenticatedImage,
   Button,
@@ -155,6 +155,7 @@ function CategoryFormBody({
           mimeType: selectedCoverFile.type,
           signal: controller.signal,
         });
+        await waitForMediaReady(uploaded.id, controller.signal);
         coverAssetId = uploaded.id;
       } catch (err) {
         setCoverError(getErrorMessage(err));
@@ -177,7 +178,7 @@ function CategoryFormBody({
   const isEditing = Boolean(initialCategory);
   const existingCoverPath =
     !removeExistingCover && initialCategory?.coverAssetId
-      ? `/learning/categories/${initialCategory.id}/cover`
+      ? `/admin/categories/${initialCategory.id}/cover`
       : null;
 
   return (

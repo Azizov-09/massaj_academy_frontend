@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import type { AuthUser } from '@/entities/user/model/types';
 import { configureHttpClientAuth } from '@/shared/api/http-client';
 import {
@@ -11,15 +11,19 @@ import {
   setCsrfToken,
 } from '@/shared/api/token-store';
 import { fetchCurrentUserApi, loginApi, logoutApi, refreshSessionApi } from '../api/auth-api';
+import { useToast } from '@/shared/ui/use-toast';
 import type { NormalizedLoginPayload } from './login-schema';
 import { AuthContext, type AuthContextValue, type AuthStatus } from './use-auth';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<AuthUser | null>(null);
+  const generation = useRef(0);
 
   const resetSession = useCallback(() => {
+    generation.current++;
     clearAccessToken();
     clearCsrfToken();
     setUser(null);
@@ -28,11 +32,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'ma_csrf_token' && event.newValue === null) resetSession();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [resetSession]);
+
+  useEffect(() => {
     configureHttpClientAuth({
       onRefreshToken: async () => {
+        const started = generation.current;
         try {
           const tokens = await refreshSessionApi();
           const me = await fetchCurrentUserApi();
+          if (started !== generation.current) return null;
           setUser(me);
           setStatus('authenticated');
           return tokens.accessToken;
@@ -105,16 +119,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    generation.current++;
+    setUser(null);
+    setStatus('loading');
+    await queryClient.cancelQueries();
+    queryClient.clear();
     try {
       if (getCsrfToken()) {
         await logoutApi();
       }
     } catch {
-      // Logout must always clear client session even if network call fails
+      toast.error(
+        'Server sessiyasini yopib bo‘lmadi',
+        'Mahalliy hisobdan chiqildi. Aloqa tiklangach qayta kiring va chiqing.',
+      );
     } finally {
       resetSession();
     }
-  }, [resetSession]);
+  }, [resetSession, toast, queryClient]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

@@ -186,7 +186,7 @@ function VideoUploadDialogBody({
       setIsPublishedState(nextPublished);
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ['admin', userId, 'categories', target.categoryId, 'lessons'],
+          queryKey: ['admin', userId, 'category', target.categoryId, 'lessons'],
         }),
         queryClient.invalidateQueries({ queryKey: ['learning'] }),
       ]);

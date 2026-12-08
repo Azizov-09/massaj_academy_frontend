@@ -262,20 +262,7 @@ export const httpClient = {
     ),
 
   fetchBlob: async (path: string, signal?: AbortSignal): Promise<Blob> => {
-    const headers = new Headers();
-    const token = getAccessToken();
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
-    const response = await fetch(buildApiUrl(path), {
-      method: 'GET',
-      headers,
-      credentials: 'include',
-      signal,
-    });
-    if (!response.ok) {
-      throw normalizeApiError(response.status, null);
-    }
+    const response = await executeRawFetch<Response>(path, { signal, rawResponse: true }, false);
     return response.blob();
   },
 };

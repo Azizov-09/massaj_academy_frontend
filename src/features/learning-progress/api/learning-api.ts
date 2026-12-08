@@ -1,5 +1,6 @@
 import type { Category } from '@/entities/category/model/types';
 import { httpClient, type PaginationMeta } from '@/shared/api/http-client';
+import { collectPages } from '@/shared/api/pagination';
 
 export interface LearningLessonProgress {
   watchedSeconds: number;
@@ -59,20 +60,14 @@ export async function getLearningCategoryDetailApi(
   categoryId: string,
   signal?: AbortSignal,
 ): Promise<LearningCategoryDetailResponse> {
-  const [category, lessonsEnvelope] = await Promise.all([
+  const [category, lessons] = await Promise.all([
     httpClient.get<Category>(`/learning/categories/${categoryId}`, { signal }),
-    httpClient.getEnvelope<LearningLessonItem[], PaginationMeta>(
-      `/learning/categories/${categoryId}/lessons`,
-      {
-        query: { page: 1, limit: 100 },
-        signal,
-      },
-    ),
+    collectPages<LearningLessonItem>(`/learning/categories/${categoryId}/lessons`, signal),
   ]);
 
   return {
     category,
-    lessons: [...lessonsEnvelope.data].sort((a, b) => a.sortOrder - b.sortOrder),
-    meta: lessonsEnvelope.meta,
+    lessons: [...lessons].sort((a, b) => a.sortOrder - b.sortOrder),
+    meta: { page: 1, limit: lessons.length, total: lessons.length },
   };
 }

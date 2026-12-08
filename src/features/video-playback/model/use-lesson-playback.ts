@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getAccessToken } from '@/shared/api/token-store';
 import { useAuth } from '@/features/authentication/model/use-auth';
 import { queryKeys } from '@/shared/api/query-keys';
 import { getLessonForPlayerApi, saveLessonProgressApi } from '../api/playback-api';
@@ -26,11 +27,15 @@ export function useThrottledLessonProgress(lessonId: string) {
   const lastSentAtRef = useRef<number>(0);
   const lastSavedPosRef = useRef<number>(-1);
   const latestPosRef = useRef<number>(0);
+  const activeLessonRef = useRef<string | null>(lessonId);
+  const [syncError, setSyncError] = useState(false);
 
   const sendProgress = useCallback(
     async (watchedSeconds: number, invalidateLesson = false) => {
       try {
         await saveLessonProgressApi(lessonId, watchedSeconds);
+        if (activeLessonRef.current !== lessonId) return;
+        setSyncError(false);
         lastSentAtRef.current = Date.now();
         lastSavedPosRef.current = watchedSeconds;
         if (invalidateLesson) {
@@ -39,7 +44,7 @@ export function useThrottledLessonProgress(lessonId: string) {
           });
         }
       } catch {
-        // Progress sync failures should not interrupt active video playback
+        if (activeLessonRef.current === lessonId) setSyncError(true);
       }
     },
     [lessonId, queryClient, userId],
@@ -65,12 +70,21 @@ export function useThrottledLessonProgress(lessonId: string) {
   );
 
   useEffect(() => {
+    activeLessonRef.current = lessonId;
+    lastSentAtRef.current = 0;
+    lastSavedPosRef.current = -1;
+    latestPosRef.current = 0;
     return () => {
-      if (latestPosRef.current > 0 && latestPosRef.current !== lastSavedPosRef.current) {
+      activeLessonRef.current = null;
+      if (
+        getAccessToken() &&
+        latestPosRef.current > 0 &&
+        latestPosRef.current !== lastSavedPosRef.current
+      ) {
         void saveLessonProgressApi(lessonId, latestPosRef.current).catch(() => undefined);
       }
     };
   }, [lessonId]);
 
-  return { reportProgress };
+  return { reportProgress, syncError };
 }

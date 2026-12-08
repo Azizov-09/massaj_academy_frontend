@@ -1,11 +1,15 @@
 import { httpClient, type PaginationMeta } from './http-client';
 
-export async function collectPages<T>(path: string, signal?: AbortSignal): Promise<T[]> {
+export async function collectPages<T>(
+  path: string,
+  signal?: AbortSignal,
+  query?: { search?: string },
+): Promise<T[]> {
   const items: T[] = [];
   let page = 1;
   while (true) {
     const result = await httpClient.getEnvelope<T[], PaginationMeta>(path, {
-      query: { page, limit: 100 },
+      query: { ...query, page, limit: 100 },
       signal,
     });
     items.push(...result.data);

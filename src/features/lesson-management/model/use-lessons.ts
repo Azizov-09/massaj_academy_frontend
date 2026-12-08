@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PublicationStatus } from '@/entities/category/model/types';
 import { useAuth } from '@/features/authentication/model/use-auth';
 import { queryKeys } from '@/shared/api/query-keys';
+import { collectPages } from '@/shared/api/pagination';
+import type { AdminLesson } from '@/entities/lesson/model/types';
 import {
   createLessonApi,
   deleteLessonApi,
-  listCategoryLessonsApi,
   reorderLessonsApi,
   toggleLessonPublishApi,
   updateLessonApi,
@@ -28,7 +29,14 @@ export function useCategoryLessonsQuery(
 
   return useQuery({
     queryKey: queryKeys.admin.categoryLessons(userId, categoryId, normalizedFilters),
-    queryFn: ({ signal }) => listCategoryLessonsApi(categoryId, normalizedFilters, signal),
+    queryFn: async ({ signal }) => {
+      const items = await collectPages<AdminLesson>(
+        `/admin/categories/${categoryId}/lessons`,
+        signal,
+        { search: normalizedFilters.search },
+      );
+      return { items, meta: { page: 1, limit: items.length, total: items.length } };
+    },
     enabled: Boolean(user && user.role === 'ADMIN' && categoryId),
     refetchInterval: (query) => {
       const items = query.state.data?.items ?? [];
@@ -59,7 +67,7 @@ export function useCreateLessonMutation(categoryId: string) {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ['admin', userId, 'categories', categoryId, 'lessons'],
+          queryKey: ['admin', userId, 'category', categoryId, 'lessons'],
         }),
         queryClient.invalidateQueries({ queryKey: ['admin', userId, 'categories'] }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboard(userId) }),
@@ -76,10 +84,13 @@ export function useUpdateLessonMutation(categoryId: string) {
   return useMutation({
     mutationFn: ({ lessonId, payload }: { lessonId: string; payload: UpdateLessonPayload }) =>
       updateLessonApi(lessonId, payload),
-    onSuccess: async () => {
+    onSuccess: async (updated) => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ['admin', userId, 'categories', categoryId, 'lessons'],
+          queryKey: ['admin', userId, 'category', updated.categoryId, 'lessons'],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['admin', userId, 'category', categoryId, 'lessons'],
         }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboard(userId) }),
         queryClient.invalidateQueries({ queryKey: ['learning'] }),
@@ -99,7 +110,7 @@ export function useToggleLessonPublishMutation(categoryId: string) {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ['admin', userId, 'categories', categoryId, 'lessons'],
+          queryKey: ['admin', userId, 'category', categoryId, 'lessons'],
         }),
         queryClient.invalidateQueries({ queryKey: ['learning'] }),
       ]);
@@ -117,7 +128,7 @@ export function useDeleteLessonMutation(categoryId: string) {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ['admin', userId, 'categories', categoryId, 'lessons'],
+          queryKey: ['admin', userId, 'category', categoryId, 'lessons'],
         }),
         queryClient.invalidateQueries({ queryKey: ['admin', userId, 'categories'] }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboard(userId) }),
@@ -137,7 +148,7 @@ export function useReorderLessonsMutation(categoryId: string) {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ['admin', userId, 'categories', categoryId, 'lessons'],
+          queryKey: ['admin', userId, 'category', categoryId, 'lessons'],
         }),
         queryClient.invalidateQueries({ queryKey: ['learning'] }),
       ]);

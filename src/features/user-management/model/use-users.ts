@@ -23,6 +23,8 @@ export function useUsersQuery(params: ListUsersParams) {
     page: params.page ?? 1,
     limit: params.limit ?? 8,
     search: params.search?.trim() || undefined,
+    status: params.status,
+    accessMode: params.accessMode,
   };
 
   return useQuery({

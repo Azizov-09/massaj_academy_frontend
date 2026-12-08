@@ -181,6 +181,7 @@ export default function AdminCategoryDetailPage() {
     title: string;
     description: string | null;
     status: PublicationStatus;
+    categoryId?: string;
   }) => {
     if (!editingLesson) return;
     try {
@@ -335,7 +336,7 @@ export default function AdminCategoryDetailPage() {
 
                     <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] border border-border bg-primary-light/60">
                       <AuthenticatedImage
-                        apiPath={isReady ? `/learning/lessons/${lesson.id}/thumbnail` : null}
+                        apiPath={isReady ? `/admin/lessons/${lesson.id}/thumbnail` : null}
                         alt={lesson.title}
                         className="h-full w-full object-cover"
                         fallback={<Film className="h-6 w-6 text-primary-text" aria-hidden="true" />}
@@ -502,6 +503,7 @@ export default function AdminCategoryDetailPage() {
       />
 
       <LessonFormDialog
+        categories={categoriesData?.items ?? [category]}
         open={Boolean(editingLesson)}
         onOpenChange={(open) => {
           if (!open) setEditingLesson(null);

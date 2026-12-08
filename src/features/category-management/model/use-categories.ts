@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PublicationStatus } from '@/entities/category/model/types';
+import type { Category } from '@/entities/category/model/types';
+import { collectPages } from '@/shared/api/pagination';
 import { useAuth } from '@/features/authentication/model/use-auth';
 import { queryKeys } from '@/shared/api/query-keys';
 import {
   createCategoryApi,
   deleteCategoryApi,
   getCategoryDetailApi,
-  listCategoriesApi,
   reorderCategoriesApi,
   toggleCategoryPublishApi,
   updateCategoryApi,
@@ -25,7 +26,12 @@ export function useCategoriesQuery(filters?: { page?: number; limit?: number; se
 
   return useQuery({
     queryKey: queryKeys.admin.categories(userId, normalizedFilters),
-    queryFn: ({ signal }) => listCategoriesApi(normalizedFilters, signal),
+    queryFn: async ({ signal }) => {
+      const items = await collectPages<Category>('/admin/categories', signal, {
+        search: normalizedFilters.search,
+      });
+      return { items, meta: { page: 1, limit: items.length, total: items.length } };
+    },
     enabled: Boolean(user && user.role === 'ADMIN'),
   });
 }
