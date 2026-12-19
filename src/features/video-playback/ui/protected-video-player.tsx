@@ -288,6 +288,7 @@ export function ProtectedVideoPlayer({
       <div className="relative aspect-video w-full bg-black">
         <video
           ref={videoRef}
+          crossOrigin="anonymous"
           playsInline
           preload="metadata"
           controlsList="nodownload noplaybackrate"

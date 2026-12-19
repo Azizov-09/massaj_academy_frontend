@@ -267,6 +267,16 @@ export default function AdminCategoriesPage() {
         </div>
       </div>
 
+      {!isLoading &&
+      !isError &&
+      categories.length === 1 &&
+      !debouncedSearch &&
+      statusFilter === 'ALL' ? (
+        <p className="text-xs text-text-secondary">
+          Bo‘limlarni tartiblash uchun kamida 2 ta bo‘lim bo‘lishi kerak.
+        </p>
+      ) : null}
+
       {isLoading ? (
         <CardGridSkeleton count={4} />
       ) : isError ? (
@@ -366,12 +376,17 @@ export default function AdminCategoriesPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-border pt-3">
+                  <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 sm:flex sm:items-center sm:justify-between">
                     <span className="text-xs font-medium text-text-secondary">
                       #{category.sortOrder + 1} bo‘lim
                     </span>
                     {orderControls(category)}
-                    <Button asChild size="sm" variant="secondary">
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="secondary"
+                      className="col-span-2 w-full sm:col-auto sm:w-auto"
+                    >
                       <Link to={`/admin/categories/${category.id}`}>
                         Bo‘limga kirish
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -421,9 +436,14 @@ export default function AdminCategoriesPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
                     {orderControls(category)}
-                    <Button asChild size="sm" variant="secondary">
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="secondary"
+                      className="col-span-2 w-full sm:col-auto sm:w-auto"
+                    >
                       <Link to={`/admin/categories/${category.id}`}>
                         Bo‘limga kirish
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -433,6 +453,7 @@ export default function AdminCategoriesPage() {
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="w-full sm:w-auto"
                       onClick={() => setEditingCategory(category)}
                     >
                       Tahrirlash
@@ -441,6 +462,7 @@ export default function AdminCategoriesPage() {
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="w-full sm:w-auto"
                       onClick={() => void handleTogglePublish(category)}
                     >
                       {isPublished ? 'Nashrdan olish' : 'Nashr qilish'}
@@ -449,10 +471,12 @@ export default function AdminCategoriesPage() {
                       type="button"
                       size="icon"
                       variant="ghost"
+                      className="col-span-2 w-full sm:col-auto sm:w-10"
                       aria-label={`${category.title} bo‘limini o‘chirish`}
                       onClick={() => setDeletingCategory(category)}
                     >
                       <Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />
+                      <span className="sm:hidden">O‘chirish</span>
                     </Button>
                   </div>
                 </CardContent>

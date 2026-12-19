@@ -386,7 +386,7 @@ export default function AdminUserAccessPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-semibold text-text-primary">
-              Tanlangan: {summary.selectedCategoriesCount} ta bo‘lim,{' '}
+              Tanlangan bo‘limlar: {summary.selectedCategoriesCount} • Hozir ko‘rish mumkin:{' '}
               {summary.accessibleLessonsCount} ta video
             </span>
             {hasUnsavedChanges ? (

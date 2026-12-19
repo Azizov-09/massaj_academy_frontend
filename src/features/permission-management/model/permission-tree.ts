@@ -208,7 +208,7 @@ export function computeAccessSummary(
       0,
     );
     return {
-      selectedCategoriesCount: categories.length,
+      selectedCategoriesCount: publishedCategories.length,
       accessibleLessonsCount: totalLessons,
     };
   }
@@ -229,11 +229,14 @@ export function computeAccessSummary(
       selectedCategoriesCount += 1;
     }
 
-    if (hasCat) {
-      accessibleLessonsCount += cat.lessons.length;
-    } else {
-      accessibleLessonsCount += selectedInCat;
-    }
+    if (cat.status !== 'PUBLISHED') continue;
+
+    const viewableLessons = cat.lessons.filter(
+      (lesson) => lesson.status === 'PUBLISHED' && lesson.processingStatus === 'READY',
+    );
+    accessibleLessonsCount += hasCat
+      ? viewableLessons.length
+      : viewableLessons.filter((lesson) => lessonSet.has(lesson.id)).length;
   }
 
   return {

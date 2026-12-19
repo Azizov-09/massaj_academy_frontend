@@ -20,7 +20,7 @@ export function reorderLessonList(lessons: Lesson[], fromIndex: number, toIndex:
 
   return next.map((lesson, index) => ({
     ...lesson,
-    sortOrder: index + 1,
+    sortOrder: index,
   }));
 }
 

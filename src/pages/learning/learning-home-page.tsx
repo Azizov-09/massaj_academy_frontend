@@ -40,8 +40,8 @@ export default function LearningHomePage() {
         <ErrorState description={getErrorMessage(error)} onRetry={() => void refetch()} />
       ) : categories.length === 0 ? (
         <EmptyState
-          title="Biriktirilgan darsliklar mavjud emas"
-          description="Sizga hali videodarsliklar biriktirilmagan. Administratorga murojaat qiling."
+          title="Hozir ko‘rish mumkin bo‘lgan darslar yo‘q"
+          description="Biriktirilgan darslar bo‘lim va videodars nashr qilingach, video tayyor bo‘lganda ko‘rinadi. Administrator bilan ruxsat va nashr holatini tekshiring."
           icon={<BookOpen className="h-6 w-6" aria-hidden="true" />}
         />
       ) : (

@@ -231,29 +231,34 @@ export default function AdminCategoryDetailPage() {
     <div className="space-y-6">
       <Card>
         <CardContent className="space-y-4 pt-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Button asChild variant="outline" size="sm">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-between">
+            <Button asChild variant="outline" size="sm" className="w-full sm:w-auto">
               <Link to={ROUTES.ADMIN_CATEGORIES}>
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Orqaga qaytish
+                <span className="sm:hidden">Ortga</span>
+                <span className="hidden sm:inline">Orqaga qaytish</span>
               </Link>
             </Button>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setEditCategoryOpen(true)}
-              >
-                <Edit3 className="h-4 w-4" aria-hidden="true" />
-                Bo‘limni tahrirlash
-              </Button>
-              <Button type="button" size="sm" onClick={() => setUploadDialogOpen(true)}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Video qo‘shish
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full sm:ml-auto sm:w-auto"
+              onClick={() => setEditCategoryOpen(true)}
+            >
+              <Edit3 className="h-4 w-4" aria-hidden="true" />
+              <span className="sm:hidden">Tahrirlash</span>
+              <span className="hidden sm:inline">Bo‘limni tahrirlash</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="col-span-2 w-full sm:col-auto sm:w-auto"
+              onClick={() => setUploadDialogOpen(true)}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Video qo‘shish
+            </Button>
           </div>
 
           <div className="space-y-2">
@@ -285,8 +290,9 @@ export default function AdminCategoryDetailPage() {
       ) : (
         <div className="space-y-3" aria-label="Videodarslar ro‘yxati">
           <p className="text-xs text-text-secondary">
-            Tartibni o‘zgartirish uchun kartochkani sudrang yoki yuqori/past tugmalaridan (yoki
-            klaviaturada Yuqoriga/Pastga strelkalaridan) foydalaning.
+            {orderedLessons.length < 2
+              ? 'Tartiblash uchun bo‘limda kamida 2 ta videodars bo‘lishi kerak.'
+              : 'Tartibni o‘zgartirish uchun yuqori/past tugmalaridan foydalaning. Kompyuterda kartochkani sudrab ham tartiblash mumkin.'}
           </p>
 
           {orderedLessons.map((lesson, index) => {
@@ -330,7 +336,7 @@ export default function AdminCategoryDetailPage() {
                         <GripVertical className="h-4 w-4" aria-hidden="true" />
                       </button>
                       <span className="text-[11px] font-semibold text-text-secondary">
-                        #{lesson.sortOrder}
+                        #{index + 1}
                       </span>
                     </div>
 
@@ -382,11 +388,12 @@ export default function AdminCategoryDetailPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                  <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:w-auto lg:flex lg:flex-wrap lg:shrink-0">
                     <Button
                       type="button"
                       variant="outline"
                       size="icon"
+                      className="w-full lg:w-10"
                       disabled={index === 0 || reorderMutation.isPending}
                       aria-label={`${lesson.title} ni yuqoriga siljitish`}
                       onClick={() => handleStepMove(lesson.id, 'up')}
@@ -397,6 +404,7 @@ export default function AdminCategoryDetailPage() {
                       type="button"
                       variant="outline"
                       size="icon"
+                      className="w-full lg:w-10"
                       disabled={index === orderedLessons.length - 1 || reorderMutation.isPending}
                       aria-label={`${lesson.title} ni pastga siljitish`}
                       onClick={() => handleStepMove(lesson.id, 'down')}
@@ -407,6 +415,7 @@ export default function AdminCategoryDetailPage() {
                       type="button"
                       variant="secondary"
                       size="sm"
+                      className="w-full lg:w-auto"
                       onClick={() => setPreviewLesson(lesson)}
                     >
                       <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -416,6 +425,7 @@ export default function AdminCategoryDetailPage() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="col-span-2 w-full sm:col-span-3 lg:col-auto lg:w-auto"
                       disabled={!isReady || togglePublishMutation.isPending}
                       title={
                         !isReady ? 'Video tayyor bo‘lmaguncha nashr qilib bo‘lmaydi' : undefined
@@ -439,6 +449,7 @@ export default function AdminCategoryDetailPage() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="col-span-2 w-full sm:col-span-3 lg:col-auto lg:w-auto"
                         onClick={() => void handleRetryProcessing(lesson)}
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -449,6 +460,7 @@ export default function AdminCategoryDetailPage() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="col-span-2 w-full sm:col-span-3 lg:col-auto lg:w-auto"
                       onClick={() => setReplaceLesson(lesson)}
                     >
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -458,6 +470,7 @@ export default function AdminCategoryDetailPage() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="w-full lg:w-auto"
                       onClick={() => setEditingLesson(lesson)}
                     >
                       <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -467,10 +480,12 @@ export default function AdminCategoryDetailPage() {
                       type="button"
                       variant="ghost"
                       size="icon"
+                      className="w-full lg:w-10"
                       aria-label={`${lesson.title} ni o‘chirish`}
                       onClick={() => setDeletingLesson(lesson)}
                     >
                       <Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />
+                      <span className="lg:hidden">O‘chirish</span>
                     </Button>
                   </div>
                 </CardContent>

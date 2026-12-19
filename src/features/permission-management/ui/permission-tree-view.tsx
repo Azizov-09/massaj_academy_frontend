@@ -282,6 +282,14 @@ export function PermissionTreeView({
                   </div>
                 </div>
 
+                {category.status === 'DRAFT' &&
+                (access.accessMode === 'ALL' || catState.checked !== false) ? (
+                  <div className="flex items-start gap-2 border-t border-warning/30 bg-warning-light/50 px-4 py-3 text-xs text-text-secondary">
+                    <span className="font-semibold text-text-primary">Bo‘lim qoralama holatida.</span>
+                    <span>O‘quvchi darslarni bo‘lim nashr qilingandan keyin ko‘ra oladi.</span>
+                  </div>
+                ) : null}
+
                 {isExpanded ? (
                   <div
                     role="group"

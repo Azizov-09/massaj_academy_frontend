@@ -53,30 +53,41 @@ export default function AdminUserDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button asChild variant="outline" size="sm">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
+        <Button asChild variant="outline" size="sm" className="w-full sm:w-auto">
           <Link to={ROUTES.ADMIN_USERS}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Orqaga qaytish
+            <span className="sm:hidden">Ortga</span>
+            <span className="hidden sm:inline">Orqaga qaytish</span>
           </Link>
         </Button>
 
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-            <Edit3 className="h-4 w-4" aria-hidden="true" />
-            Tahrirlash
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => setResetOpen(true)}>
-            <KeyRound className="h-4 w-4" aria-hidden="true" />
-            Parolni yangilash
-          </Button>
-          <Button asChild size="sm">
-            <Link to={`/admin/users/${user.id}/access`}>
-              <BookPlus className="h-4 w-4" aria-hidden="true" />
-              Darsliklarga ruxsat
-            </Link>
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-full sm:w-auto"
+          onClick={() => setEditOpen(true)}
+        >
+          <Edit3 className="h-4 w-4" aria-hidden="true" />
+          Tahrirlash
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="col-span-2 w-full sm:col-auto sm:w-auto"
+          onClick={() => setResetOpen(true)}
+        >
+          <KeyRound className="h-4 w-4" aria-hidden="true" />
+          Parolni yangilash
+        </Button>
+        <Button asChild size="sm" className="col-span-2 w-full sm:col-auto sm:w-auto">
+          <Link to={`/admin/users/${user.id}/access`}>
+            <BookPlus className="h-4 w-4" aria-hidden="true" />
+            Darsliklarga ruxsat
+          </Link>
+        </Button>
       </div>
 
       <Card>
