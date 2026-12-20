@@ -41,7 +41,7 @@ export default function LearningHomePage() {
       ) : categories.length === 0 ? (
         <EmptyState
           title="Hozir ko‘rish mumkin bo‘lgan darslar yo‘q"
-          description="Biriktirilgan darslar bo‘lim va videodars nashr qilingach, video tayyor bo‘lganda ko‘rinadi. Administrator bilan ruxsat va nashr holatini tekshiring."
+          description="Sizga biriktirilgan dars nashr qilingan va video tayyor bo‘lgandagina ko‘rinadi. Administrator bilan ruxsat, nashr va video tayyorligini tekshiring."
           icon={<BookOpen className="h-6 w-6" aria-hidden="true" />}
         />
       ) : (

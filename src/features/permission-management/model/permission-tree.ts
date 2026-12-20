@@ -229,8 +229,6 @@ export function computeAccessSummary(
       selectedCategoriesCount += 1;
     }
 
-    if (cat.status !== 'PUBLISHED') continue;
-
     const viewableLessons = cat.lessons.filter(
       (lesson) => lesson.status === 'PUBLISHED' && lesson.processingStatus === 'READY',
     );

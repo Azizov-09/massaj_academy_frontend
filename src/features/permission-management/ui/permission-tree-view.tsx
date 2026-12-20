@@ -286,7 +286,11 @@ export function PermissionTreeView({
                 (access.accessMode === 'ALL' || catState.checked !== false) ? (
                   <div className="flex items-start gap-2 border-t border-warning/30 bg-warning-light/50 px-4 py-3 text-xs text-text-secondary">
                     <span className="font-semibold text-text-primary">Bo‘lim qoralama holatida.</span>
-                    <span>O‘quvchi darslarni bo‘lim nashr qilingandan keyin ko‘ra oladi.</span>
+                    <span>
+                      {access.accessMode === 'ALL'
+                        ? 'ALL rejimida o‘quvchi faqat nashr qilingan bo‘limlarni ko‘radi.'
+                        : 'Tanlangan ruxsat bilan nashr qilingan va tayyor videolar o‘quvchiga ochiladi.'}
+                    </span>
                   </div>
                 ) : null}
 
