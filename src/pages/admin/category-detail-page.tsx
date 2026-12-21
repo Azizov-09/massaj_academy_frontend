@@ -7,6 +7,7 @@ import {
   EyeOff,
   Film,
   GripVertical,
+  MoreVertical,
   Play,
   Plus,
   RefreshCw,
@@ -53,6 +54,11 @@ import {
   CardContent,
   CardGridSkeleton,
   ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   ErrorState,
   useToast,
@@ -388,7 +394,7 @@ export default function AdminCategoryDetailPage() {
                     </div>
                   </div>
 
-                  <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:w-auto lg:flex lg:flex-wrap lg:shrink-0">
+                  <div className="hidden w-full gap-2 lg:flex lg:w-auto lg:flex-wrap lg:shrink-0">
                     <Button
                       type="button"
                       variant="outline"
@@ -487,6 +493,89 @@ export default function AdminCategoryDetailPage() {
                       <Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />
                       <span className="lg:hidden">O‘chirish</span>
                     </Button>
+                  </div>
+                  <div className="flex w-full items-center gap-2 lg:hidden">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="min-w-0 flex-1"
+                      onClick={() => setPreviewLesson(lesson)}
+                    >
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      Ko‘rish
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-w-0 flex-1"
+                      onClick={() => setEditingLesson(lesson)}
+                    >
+                      <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Tahrirlash
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="h-9 w-9 shrink-0"
+                          aria-label={`${lesson.title} qo‘shimcha amallar`}
+                        >
+                          <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          disabled={index === 0 || reorderMutation.isPending}
+                          onSelect={() => handleStepMove(lesson.id, 'up')}
+                        >
+                          <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                          Yuqoriga siljitish
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          disabled={index === orderedLessons.length - 1 || reorderMutation.isPending}
+                          onSelect={() => handleStepMove(lesson.id, 'down')}
+                        >
+                          <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                          Pastga siljitish
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          disabled={!isReady || togglePublishMutation.isPending}
+                          onSelect={() => void handleToggleLessonPublish(lesson)}
+                        >
+                          {isLessonPublished ? (
+                            <>
+                              <EyeOff className="h-4 w-4" aria-hidden="true" />
+                              Nashrdan olish
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="h-4 w-4" aria-hidden="true" />
+                              Nashr qilish
+                            </>
+                          )}
+                        </DropdownMenuItem>
+                        {isFailed ? (
+                          <DropdownMenuItem onSelect={() => void handleRetryProcessing(lesson)}>
+                            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                            Qayta ishlash
+                          </DropdownMenuItem>
+                        ) : null}
+                        <DropdownMenuItem onSelect={() => setReplaceLesson(lesson)}>
+                          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                          Videoni almashtirish
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem destructive onSelect={() => setDeletingLesson(lesson)}>
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          O‘chirish
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </CardContent>
               </Card>
