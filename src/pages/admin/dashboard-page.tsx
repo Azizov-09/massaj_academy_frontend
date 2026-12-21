@@ -6,10 +6,18 @@ import {
   Clock,
   FolderPlus,
   HardDrive,
+  KeyRound,
+  RefreshCw,
+  RotateCcw,
+  Settings2,
+  ShieldCheck,
+  Trash2,
+  UploadCloud,
   UserCheck,
   UserPlus,
   Users,
   Video,
+  type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { useDashboardQuery } from '@/features/dashboard/model/use-dashboard-query';
@@ -65,8 +73,136 @@ function DashboardSkeleton() {
   );
 }
 
-function formatAuditActionLabel(action: string, entityType: string): string {
-  return `${action} (${entityType})`;
+interface AuditActionPresentation {
+  label: string;
+  icon: LucideIcon;
+  tone: string;
+}
+
+const auditActions: Record<string, AuditActionPresentation> = {
+  PERMISSIONS_REPLACE: {
+    label: 'Darslarga ruxsatlar yangilandi',
+    icon: ShieldCheck,
+    tone: 'bg-primary-light text-primary-text',
+  },
+  LESSON_CREATE: {
+    label: 'Yangi videodars qo‘shildi',
+    icon: BookOpen,
+    tone: 'bg-success-light text-success',
+  },
+  LESSON_UPDATE: {
+    label: 'Videodars tahrirlandi',
+    icon: BookOpen,
+    tone: 'bg-primary-light text-primary-text',
+  },
+  LESSON_DELETE: {
+    label: 'Videodars o‘chirildi',
+    icon: Trash2,
+    tone: 'bg-danger-light text-danger',
+  },
+  LESSON_REORDER: {
+    label: 'Videodarslar tartibi o‘zgartirildi',
+    icon: BookOpen,
+    tone: 'bg-primary-light text-primary-text',
+  },
+  VIDEO_REPLACEMENT: {
+    label: 'Videofayl almashtirildi',
+    icon: RefreshCw,
+    tone: 'bg-primary-light text-primary-text',
+  },
+  MEDIA_UPLOAD_START: {
+    label: 'Video yuklash boshlandi',
+    icon: UploadCloud,
+    tone: 'bg-warning-light text-warning',
+  },
+  MEDIA_UPLOAD_COMPLETE: {
+    label: 'Video yuklash yakunlandi',
+    icon: CheckCircle2,
+    tone: 'bg-success-light text-success',
+  },
+  MEDIA_UPLOAD_CANCEL: {
+    label: 'Video yuklash bekor qilindi',
+    icon: AlertTriangle,
+    tone: 'bg-warning-light text-warning',
+  },
+  MEDIA_RETRY: {
+    label: 'Video qayta ishlashga yuborildi',
+    icon: RotateCcw,
+    tone: 'bg-warning-light text-warning',
+  },
+  CATEGORY_CREATE: {
+    label: 'Yangi bo‘lim qo‘shildi',
+    icon: FolderPlus,
+    tone: 'bg-success-light text-success',
+  },
+  CATEGORY_UPDATE: {
+    label: 'Bo‘lim tahrirlandi',
+    icon: FolderPlus,
+    tone: 'bg-primary-light text-primary-text',
+  },
+  CATEGORY_DELETE: {
+    label: 'Bo‘lim o‘chirildi',
+    icon: Trash2,
+    tone: 'bg-danger-light text-danger',
+  },
+  CATEGORY_REORDER: {
+    label: 'Bo‘limlar tartibi o‘zgartirildi',
+    icon: FolderPlus,
+    tone: 'bg-primary-light text-primary-text',
+  },
+  USER_CREATE: {
+    label: 'Yangi foydalanuvchi qo‘shildi',
+    icon: UserPlus,
+    tone: 'bg-success-light text-success',
+  },
+  USER_UPDATE: {
+    label: 'Foydalanuvchi ma’lumotlari yangilandi',
+    icon: UserCheck,
+    tone: 'bg-primary-light text-primary-text',
+  },
+  USER_STATUS: {
+    label: 'Foydalanuvchi holati o‘zgartirildi',
+    icon: Users,
+    tone: 'bg-primary-light text-primary-text',
+  },
+  USER_ARCHIVE: {
+    label: 'Foydalanuvchi arxivlandi',
+    icon: Users,
+    tone: 'bg-warning-light text-warning',
+  },
+  USER_PASSWORD_RESET: {
+    label: 'Foydalanuvchi paroli yangilandi',
+    icon: KeyRound,
+    tone: 'bg-primary-light text-primary-text',
+  },
+  ADMIN_PASSWORD_CHANGE: {
+    label: 'Administrator paroli yangilandi',
+    icon: KeyRound,
+    tone: 'bg-primary-light text-primary-text',
+  },
+  SETTINGS_UPDATE: {
+    label: 'Tizim sozlamalari yangilandi',
+    icon: Settings2,
+    tone: 'bg-primary-light text-primary-text',
+  },
+};
+
+const auditEntityLabels: Record<string, string> = {
+  Category: 'Bo‘lim',
+  Lesson: 'Videodars',
+  MediaAsset: 'Media fayl',
+  User: 'Foydalanuvchi',
+  SystemSettings: 'Sozlamalar',
+};
+
+function getAuditActionPresentation(action: string): AuditActionPresentation {
+  return (
+    auditActions[action] ?? {
+      label: 'Tizim amali',
+      icon: Activity,
+      tone: 'bg-primary-light text-primary-text',
+    }
+  );
 }
 
 export default function AdminDashboardPage() {
@@ -368,24 +504,36 @@ export default function AdminDashboardPage() {
             {data.recentActivity.length === 0 ? (
               <p className="text-sm text-text-secondary">Faoliyatlar mavjud emas.</p>
             ) : (
-              data.recentActivity.map((act) => (
-                <div
-                  key={act.id}
-                  className="flex items-start gap-3 rounded-[var(--radius-control)] border border-border bg-surface-muted/60 p-3"
-                >
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary-text">
-                    <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+              data.recentActivity.map((act) => {
+                const presentation = getAuditActionPresentation(act.action);
+                const Icon = presentation.icon;
+
+                return (
+                  <div
+                    key={act.id}
+                    className="flex min-w-0 items-center gap-3 rounded-[var(--radius-control)] border border-border bg-surface-muted/60 p-3"
+                  >
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${presentation.tone}`}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="min-w-0 break-words text-sm font-semibold text-text-primary">
+                          {presentation.label}
+                        </p>
+                        <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-[10px] font-medium text-text-secondary">
+                          {auditEntityLabels[act.entityType] ?? 'Tizim'}
+                        </span>
+                      </div>
+                      <time className="block text-xs text-text-secondary" dateTime={act.createdAt}>
+                        {formatUzDateTime(act.createdAt)}
+                      </time>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <p className="text-xs font-medium text-text-primary">
-                      {formatAuditActionLabel(act.action, act.entityType)}
-                    </p>
-                    <p className="text-[11px] text-text-secondary">
-                      {formatUzDateTime(act.createdAt)}
-                    </p>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </CardContent>
         </Card>
